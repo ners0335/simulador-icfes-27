@@ -1,56 +1,27 @@
 # SaberPro 11 — Simulador ICFES Saber 11
 
-Aplicación web responsiva (*Mobile-First*) para la preparación de las pruebas **ICFES Saber 11** bajo el Modelo Basado en Evidencias (MBE).
+Aplicación web responsiva (*Mobile-First*) para entrenar para las pruebas **ICFES Saber 11** bajo el Modelo Basado en Evidencias (MBE), con vista dividida adaptativa, simulacro contrarreloj, cuaderno de errores y reinicio de contadores.
 
-## Estructura del Repositorio
+## Estructura del Proyecto para GitHub Pages
 
 ```text
 saberpro11-simulador-icfes/
-├── index.html                  # Aplicación web completa (UI, motor de simulacro y analítica)
+├── index.html                  # Vista principal para estudiantes (con botón Reiniciar contadores)
+├── admin.html                  # Página oculta (acceso directo por URL) para cargar y validar preguntas JSON
 ├── data/
-│   └── banco_preguntas.json    # Banco de preguntas calibradas (escalable a +700 ítems)
-└── README.md                   # Documentación y guía de despliegue
+│   └── banco_preguntas.json    # Banco oficial compartido para todos los estudiantes (+700 ítems)
+└── README.md                   # Guía de despliegue y actualización
 ```
 
-## Cómo publicar en GitHub Pages (Gratis)
+## Cómo actualizar tu repositorio en GitHub
 
-1. Crea un repositorio nuevo en [GitHub](https://github.com/new) (por ejemplo, `simulador-icfes`).
-2. Sube el contenido de esta carpeta manteniendo la estructura (`index.html`, `README.md` y la carpeta `data/banco_preguntas.json`).
-3. Ve a **Settings > Pages** en tu repositorio.
-4. En **Source**, selecciona `Deploy from a branch`, elige `main` y carpeta `/ (root)`, y haz clic en **Save**.
-5. En unos segundos tendrás un enlace público listo para compartir con cualquier estudiante.
+1. Descomprime este archivo `.zip`.
+2. Entra a tu repositorio en GitHub y sube los archivos directamente en la **raíz** del proyecto (`index.html`, `admin.html`, `README.md` y la carpeta `data/banco_preguntas.json`).
+3. Confirma con **Commit changes**.
 
-## Cómo escalar el banco a más de 700 preguntas
+## Rutas de acceso una vez publicado
 
-La aplicación carga automáticamente el archivo `data/banco_preguntas.json` cuando está alojada en GitHub Pages o cualquier servidor web. Para añadir más preguntas:
-
-1. Abre `data/banco_preguntas.json` (o usa el botón **Banco JSON > Exportar JSON** dentro de la aplicación).
-2. Agrega nuevos objetos siguiendo el esquema oficial:
-
-```json
-{
-  "id": "MAT-2026-003",
-  "area": "Matemáticas",
-  "competencia": "Interpretación y representación",
-  "dificultad": "Media",
-  "contexto": {
-    "tipo": "texto",
-    "titulo": "Título del contexto",
-    "contenido": "Texto o situación problema..."
-  },
-  "pregunta": "Enunciado de la pregunta...",
-  "opciones": {
-    "A": "Opción A",
-    "B": "Opción B",
-    "C": "Opción C",
-    "D": "Opción D"
-  },
-  "respuesta_correcta": "B",
-  "explicacion": "Justificación de la respuesta correcta.",
-  "analisis_distractores": {
-    "A": "Por qué A es incorrecta.",
-    "C": "Por qué C es incorrecta.",
-    "D": "Por qué D es incorrecta."
-  }
-}
-```
+* **Para los estudiantes:** `https://tu-usuario.github.io/tu-repositorio/`
+  * Incluye botón **Reiniciar contadores** en el panel de progreso para poner en cero puntaje, precisión, racha y cuaderno de errores.
+* **Para administrar y ampliar el banco (solo por URL):** `https://tu-usuario.github.io/tu-repositorio/admin.html`
+  * Permite validar archivos `.json`, monitorear el avance hacia la meta de 700+ preguntas y descargar el archivo consolidado `banco_preguntas.json` para reemplazar `data/banco_preguntas.json` en GitHub.

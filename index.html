@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SaberPro 11 | Simulador ICFES</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+
+  <!-- Navbar -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
+      <button onclick="goHome()" class="flex items-center gap-2.5 text-left group">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 text-white font-extrabold flex items-center justify-center shadow-sm group-hover:bg-blue-700 transition">
+          11
+        </div>
+        <div>
+          <span class="font-bold text-base tracking-tight block leading-none">SaberPro 11</span>
+          <span class="text-[11px] text-slate-500 dark:text-slate-400">Entrenamiento ICFES</span>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <span id="bank-badge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+          0 preguntas
+        </span>
+        <button onclick="openBankModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
+          Banco JSON
+        </button>
+        <button onclick="toggleTheme()" aria-label="Cambiar tema" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
+          <span id="theme-icon">🌙</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-6xl mx-auto px-4 py-6">
+
+    <!-- VIEW: DASHBOARD -->
+    <section id="view-home" class="space-y-6">
+      <!-- Hero + Global Score -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl p-6 text-white shadow-md flex flex-col justify-between">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/20 mb-3">
+              Modelo Basado en Evidencias (MBE)
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">
+              Prepárate con preguntas tipo ICFES reales
+            </h1>
+            <p class="text-blue-100 text-sm sm:text-base max-w-xl">
+              Entrena por competencias con retroalimentación inmediata en cada distractor o ponte a prueba en un simulacro contrarreloj.
+            </p>
+          </div>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <button onclick="startQuiz({ mode: 'practice', area: 'ALL', count: 10 })" class="px-5 py-2.5 rounded-xl bg-white text-blue-700 font-bold text-sm hover:bg-blue-50 transition shadow-sm">
+              ⚡ Práctica Rápida (10)
+            </button>
+            <button onclick="startQuiz({ mode: 'exam', area: 'ALL', count: 25 })" class="px-5 py-2.5 rounded-xl bg-blue-800/70 hover:bg-blue-800 text-white border border-blue-400/30 font-semibold text-sm transition">
+              ⏱️ Simulacro Contrarreloj
+            </button>
+          </div>
+        </div>
+
+        <!-- Score Card -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Puntaje Global Estimado</span>
+            <span id="streak-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+              🔥 1 día
+            </span>
+          </div>
+          <div class="my-4 flex items-baseline gap-2">
+            <span id="stat-global-score" class="text-5xl font-extrabold text-slate-900 dark:text-white">---</span>
+            <span class="text-sm font-medium text-slate-400">/ 500</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-center">
+            <div>
+              <div id="stat-answered" class="text-base font-bold">0</div>
+              <div class="text-[11px] text-slate-500">Resueltas</div>
+            </div>
+            <div>
+              <div id="stat-accuracy" class="text-base font-bold text-emerald-600 dark:text-emerald-400">0%</div>
+              <div class="text-[11px] text-slate-500">Precisión</div>
+            </div>
+            <div>
+              <div id="stat-errors" class="text-base font-bold text-rose-600 dark:text-rose-400">0</div>
+              <div class="text-[11px] text-slate-500">Por repasar</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Error Notebook Banner -->
+      <div id="error-notebook-banner" class="hidden bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-300 flex items-center justify-center text-lg font-bold">
+            ↺
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-rose-950 dark:text-rose-100">Cuaderno de Errores Activo</h3>
+            <p id="error-notebook-text" class="text-xs text-rose-700 dark:text-rose-300">Tienes preguntas falladas listas para reforzar.</p>
+          </div>
+        </div>
+        <button onclick="startErrorReview()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shrink-0">
+          Repasar Errores
+        </button>
+      </div>
+
+      <!-- Areas Grid -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-lg font-bold">Entrenamiento por Área</h2>
+          <span class="text-xs text-slate-500">Selecciona una prueba específica</span>
+        </div>
+        <div id="areas-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: QUIZ / SIMULATOR -->
+    <section id="view-quiz" class="hidden space-y-4">
+      <!-- Top Bar -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="confirmExitQuiz()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
+            ← Salir
+          </button>
+          <div>
+            <span id="quiz-mode-label" class="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 block">Modo Práctica</span>
+            <span id="quiz-progress-text" class="text-xs font-semibold text-slate-600 dark:text-slate-300">Pregunta 1 de 10</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div id="quiz-timer" class="hidden px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 font-mono text-xs font-bold">
+            00:00
+          </div>
+          <button id="btn-flag" onclick="toggleFlagQuestion()" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            🚩 Marcar
+          </button>
+          <button onclick="toggleQuestionGrid()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+            Cuadrícula
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Question Navigator Grid -->
+      <div id="question-grid-panel" class="hidden bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-slate-500 uppercase">Navegación rápida</span>
+          <div class="flex items-center gap-3 text-[11px] text-slate-500">
+            <span>● Respondida</span>
+            <span>🚩 Marcada</span>
+          </div>
+        </div>
+        <div id="question-grid-buttons" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Mobile Context Toggle -->
+      <div class="lg:hidden">
+        <button id="mobile-context-toggle" onclick="toggleMobileContext()" class="w-full py-2.5 px-4 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-bold flex items-center justify-between">
+          <span>📖 Ver lectura / gráfica de apoyo</span>
+          <span id="mobile-context-arrow">Ocultar ▲</span>
+        </button>
+      </div>
+
+      <!-- Split-View Workspace -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Left Column: Context (Reading / Table / SVG) -->
+        <div id="context-panel" class="lg:col-span-6 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm lg:sticky lg:top-20 max-h-[75vh] overflow-y-auto custom-scroll">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span id="q-area-badge" class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+              Área
+            </span>
+            <span id="q-difficulty-badge" class="text-xs text-slate-400 font-medium">Dificultad: Media</span>
+          </div>
+          <h3 id="q-context-title" class="font-bold text-base mb-2 text-slate-900 dark:text-white"></h3>
+          <div id="q-context-body" class="text-sm leading-relaxed text-slate-700 dark:text-slate-300 space-y-3"></div>
+          <div id="q-context-media" class="mt-4 flex justify-center"></div>
+          <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <span id="q-competencia" class="text-[11px] text-slate-400 block"></span>
+          </div>
+        </div>
+
+        <!-- Right Column: Question & Options -->
+        <div class="lg:col-span-6 space-y-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <p id="q-prompt" class="font-semibold text-base leading-relaxed mb-5 text-slate-900 dark:text-white"></p>
+            <div id="q-options" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Instant Pedagogical Feedback (Practice Mode) -->
+          <div id="q-feedback" class="hidden rounded-2xl p-5 border shadow-sm space-y-3">
+            <div class="flex items-center gap-2">
+              <span id="feedback-icon" class="text-lg"></span>
+              <h4 id="feedback-title" class="font-bold text-sm"></h4>
+            </div>
+            <p id="feedback-explanation" class="text-sm leading-relaxed"></p>
+            <div class="pt-2 border-t border-black/10 dark:border-white/10">
+              <span class="text-xs font-bold uppercase tracking-wider opacity-75 block mb-1.5">Análisis de distractores:</span>
+              <ul id="feedback-distractors" class="text-xs space-y-1.5 opacity-90"></ul>
+            </div>
+          </div>
+
+          <!-- Bottom Navigation -->
+          <div class="flex items-center justify-between pt-2">
+            <button id="btn-prev" onclick="prevQuestion()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition">
+              ← Anterior
+            </button>
+            <button id="btn-next" onclick="nextQuestion()" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">
+              Siguiente →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: RESULTS -->
+    <section id="view-results" class="hidden max-w-3xl mx-auto space-y-6">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm text-center">
+        <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 mb-3">
+          Sesión Finalizada
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold mb-1">Resultados del Entrenamiento</h2>
+        <p id="results-subtitle" class="text-sm text-slate-500 mb-6"></p>
+
+        <div class="grid grid-cols-3 gap-3 max-w-md mx-auto mb-6">
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+            <div id="res-score" class="text-2xl font-extrabold text-blue-600 dark:text-blue-400">0%</div>
+            <div class="text-xs text-slate-500">Acierto</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+            <div id="res-correct" class="text-2xl font-extrabold text-emerald-600">0/0</div>
+            <div class="text-xs text-slate-500">Correctas</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+            <div id="res-icfes" class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">0</div>
+            <div class="text-xs text-slate-500">Escala 500</div>
+          </div>
+        </div>
+
+        <div id="results-breakdown" class="text-left space-y-2 mb-6"></div>
+
+        <div class="flex flex-wrap justify-center gap-3">
+          <button onclick="goHome()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition">
+            Volver al Inicio
+          </button>
+          <button onclick="reviewSessionAnswers()" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-bold transition">
+            Revisar Respuestas
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: JSON QUESTION BANK MANAGER -->
+  <div id="bank-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg">Gestor del Banco de Preguntas</h3>
+        <button onclick="closeBankModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">×</button>
+      </div>
+      <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+        Escala tu simulador a <strong>700+ preguntas</strong> importando archivos <code>.json</code> con estructura ICFES o editando <code>data/banco_preguntas.json</code> en tu repositorio de GitHub.
+      </p>
+
+      <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+        <div>
+          <div class="text-xs font-bold">Preguntas activas en memoria</div>
+          <div id="modal-bank-count" class="text-lg font-extrabold text-blue-600 dark:text-blue-400">0 ítems</div>
+        </div>
+        <button onclick="exportBankJSON()" class="px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-slate-700 text-white text-xs font-semibold hover:opacity-90 transition">
+          ⬇ Exportar JSON
+        </button>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold mb-1.5">Importar lote de preguntas (.json)</label>
+        <input type="file" id="json-file-input" accept=".json" onchange="importBankJSON(event)" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 dark:file:bg-blue-950 dark:file:text-blue-300" />
+        <p id="import-status" class="text-xs mt-2 font-medium"></p>
+      </div>
+
+      <div class="pt-2 flex justify-between items-center border-t border-slate-100 dark:border-slate-800">
+        <button onclick="resetBankDefault()" class="text-xs text-rose-600 hover:underline font-semibold">
+          Restaurar banco inicial
+        </button>
+        <button onclick="closeBankModal()" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">
+          Listo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Embedded fallback bank so the app works both locally (file://) and hosted on GitHub Pages
+    const DEFAULT_QUESTIONS = [{"id": "LC-2026-001", "area": "Lectura Crítica", "competencia": "Comprende cómo se articulan las partes de un texto para darle un sentido global", "dificultad": "Media", "contexto": {"tipo": "texto", "titulo": "La paradoja de la hiperconexión", "contenido": "Durante siglos, el principal obstáculo para el conocimiento humano fue la escasez de información: los libros eran costosos, las bibliotecas escasas y el acceso a las fuentes primarias estaba restringido a una élite letrada. Hoy enfrentamos el problema inverso. La abundancia incesante de datos no garantiza una ciudadanía mejor informada; por el contrario, cuando cada individuo queda atrapado en algoritmos diseñados para confirmar sus prejuicios previos, la multiplicidad de voces se transforma en una cámara de eco. Así, la sobreoferta informativa puede producir una forma más sutil de ceguera: la incapacidad de distinguir entre el dato verificado y el ruido emocional."}, "pregunta": "En el texto, la expresión «cámara de eco» cumple la función de:", "opciones": {"A": "Describir una tecnología antigua utilizada en las primeras bibliotecas públicas.", "B": "Ilustrar cómo los algoritmos refuerzan las creencias previas del usuario en lugar de ampliar su perspectiva.", "C": "Demostrar que la escasez de libros era preferible al acceso actual a internet.", "D": "Explicar el funcionamiento técnico mediante el cual se verifican los datos científicos."}, "respuesta_correcta": "B", "explicacion": "La opción B es correcta porque el autor utiliza la metáfora de la 'cámara de eco' para explicar el efecto de los algoritmos que devuelven al usuario únicamente información que confirma sus propios prejuicios.", "analisis_distractores": {"A": "Confunde el sentido figurado de la expresión con un objeto físico histórico.", "C": "El texto señala un problema actual, pero nunca afirma que la escasez del pasado fuera preferible.", "D": "Contradice el argumento, pues la cámara de eco impide contrastar y verificar la información."}}, {"id": "LC-2026-002", "area": "Lectura Crítica", "competencia": "Reflexiona a partir de un texto y evalúa su contenido", "dificultad": "Alta", "contexto": {"tipo": "texto", "titulo": "Sobre la utilidad de lo inútil (Fragmento adaptado)", "contenido": "Si se mide el valor de una disciplina exclusivamente por su rentabilidad financiera inmediata, la filosofía, la literatura y la ciencia básica parecen lujos prescindibles. Sin embargo, los grandes saltos tecnológicos de la humanidad —desde la electricidad hasta la computación moderna— nacieron de preguntas teóricas que en su momento no tenían aplicación comercial alguna. Desmantelar los saberes humanísticos y teóricos en nombre de la eficiencia económica es como talar las raíces de un árbol para aprovechar su madera más rápido."}, "pregunta": "¿Cuál de los siguientes enunciados sintetiza mejor la tesis central del fragmento?", "opciones": {"A": "Las humanidades son más rentables financieramente que las carreras tecnológicas.", "B": "La ciencia básica solo debe financiarse cuando demuestre utilidad comercial a corto plazo.", "C": "Cuestionar el valor de los saberes teóricos y humanísticos por su falta de rentabilidad inmediata amenaza el desarrollo futuro.", "D": "La industria maderera constituye una amenaza directa para la preservación de las bibliotecas."}, "respuesta_correcta": "C", "explicacion": "La opción C recoge tanto la crítica a medir el conocimiento solo por su rentabilidad inmediata como la advertencia de que eliminar los saberes teóricos destruye la base del progreso futuro.", "analisis_distractores": {"A": "El autor no afirma que las humanidades den mayor rentabilidad financiera inmediata.", "B": "Expresa exactamente la postura opuesta a la defendida por el autor.", "D": "Interpreta de forma literal la analogía final sobre talar las raíces de un árbol."}}, {"id": "MAT-2026-001", "area": "Matemáticas", "competencia": "Interpretación y representación", "dificultad": "Media", "contexto": {"tipo": "texto_e_imagen", "titulo": "Consumo mensual de energía eléctrica en una vivienda", "contenido": "La siguiente gráfica muestra el consumo mensual de energía eléctrica (en kilovatios-hora, kWh) registrado en una vivienda durante el primer semestre del año.", "svg": "<svg viewBox='0 0 420 220' xmlns='http://www.w3.org/2000/svg' style='width:100%;max-width:420px;background:#ffffff;border-radius:8px;padding:8px;border:1px solid #e2e8f0'><text x='210' y='20' text-anchor='middle' font-size='13' font-weight='bold' fill='#0f172a'>Consumo Mensual (kWh)</text><line x1='50' y1='180' x2='395' y2='180' stroke='#64748b' stroke-width='1.5'/><line x1='50' y1='35' x2='50' y2='180' stroke='#64748b' stroke-width='1.5'/><text x='42' y='184' text-anchor='end' font-size='10' fill='#475569'>0</text><text x='42' y='148' text-anchor='end' font-size='10' fill='#475569'>50</text><text x='42' y='112' text-anchor='end' font-size='10' fill='#475569'>100</text><text x='42' y='76' text-anchor='end' font-size='10' fill='#475569'>150</text><text x='42' y='40' text-anchor='end' font-size='10' fill='#475569'>200</text><rect x='65' y='72' width='36' height='108' fill='#3b82f6' rx='3'/><text x='83' y='67' text-anchor='middle' font-size='10' font-weight='bold' fill='#1e3a8a'>150</text><text x='83' y='196' text-anchor='middle' font-size='10' fill='#334155'>Ene</text><rect x='120' y='50' width='36' height='130' fill='#3b82f6' rx='3'/><text x='138' y='45' text-anchor='middle' font-size='10' font-weight='bold' fill='#1e3a8a'>180</text><text x='138' y='196' text-anchor='middle' font-size='10' fill='#334155'>Feb</text><rect x='175' y='94' width='36' height='86' fill='#3b82f6' rx='3'/><text x='193' y='89' text-anchor='middle' font-size='10' font-weight='bold' fill='#1e3a8a'>120</text><text x='193' y='196' text-anchor='middle' font-size='10' fill='#334155'>Mar</text><rect x='230' y='59' width='36' height='121' fill='#2563eb' rx='3'/><text x='248' y='54' text-anchor='middle' font-size='10' font-weight='bold' fill='#1e3a8a'>168</text><text x='248' y='196' text-anchor='middle' font-size='10' fill='#334155'>Abr</text><rect x='285' y='65' width='36' height='115' fill='#3b82f6' rx='3'/><text x='303' y='60' text-anchor='middle' font-size='10' font-weight='bold' fill='#1e3a8a'>160</text><text x='303' y='196' text-anchor='middle' font-size='10' fill='#334155'>May</text><rect x='340' y='79' width='36' height='101' fill='#3b82f6' rx='3'/><text x='358' y='74' text-anchor='middle' font-size='10' font-weight='bold' fill='#1e3a8a'>140</text><text x='358' y='196' text-anchor='middle' font-size='10' fill='#334155'>Jun</text></svg>"}, "pregunta": "De acuerdo con la gráfica, ¿entre qué par de meses consecutivos se presentó el mayor incremento porcentual en el consumo de energía?", "opciones": {"A": "Entre enero y febrero.", "B": "Entre marzo y abril.", "C": "Entre abril y mayo.", "D": "Entre febrero y marzo."}, "respuesta_correcta": "B", "explicacion": "Entre marzo (120 kWh) y abril (168 kWh) el aumento fue de 48 kWh. Porcentualmente: (48 / 120) × 100 = 40%, superior al aumento de enero a febrero ((30 / 150) × 100 = 20%).", "analisis_distractores": {"A": "El incremento fue de 30 kWh sobre 150 kWh, lo que equivale solo al 20%.", "C": "Entre abril (168) y mayo (160) hubo una disminución, no un incremento.", "D": "Entre febrero (180) y marzo (120) el consumo disminuyó en 60 kWh."}}, {"id": "MAT-2026-002", "area": "Matemáticas", "competencia": "Formulación y ejecución", "dificultad": "Media", "contexto": {"tipo": "texto", "titulo": "Diseño de una caja sin tapa", "contenido": "A partir de una lámina rectangular de cartón de 20 cm de largo por 14 cm de ancho, se desea construir una caja sin tapa recortando cuadrados iguales de lado x cm en cada una de las cuatro esquinas y doblando las pestañas resultantes hacia arriba."}, "pregunta": "¿Cuál de las siguientes expresiones algebraicas permite calcular el volumen V(x) de la caja en función de la altura x?", "opciones": {"A": "V(x) = x(20 - x)(14 - x)", "B": "V(x) = x(20 - 2x)(14 - 2x)", "C": "V(x) = 2x(20 - 2x)(14 - 2x)", "D": "V(x) = (20 - 2x)(14 - 2x)"}, "respuesta_correcta": "B", "explicacion": "Al recortar un cuadrado de lado x en cada esquina, se resta x dos veces tanto al largo (20 - 2x) como al ancho (14 - 2x), y la altura resultante al doblar es x. El volumen es largo × ancho × alto = x(20 - 2x)(14 - 2x).", "analisis_distractores": {"A": "Solo resta una vez x a cada dimensión, olvidando que se cortan dos esquinas por lado.", "C": "Multiplica innecesariamente la altura por 2.", "D": "Calcula únicamente el área de la base de la caja, omitiendo multiplicar por la altura x."}}, {"id": "SOC-2026-001", "area": "Sociales y Ciudadanas", "competencia": "Pensamiento social", "dificultad": "Media", "contexto": {"tipo": "texto", "titulo": "Mecanismos de participación ciudadana en Colombia", "contenido": "En un municipio colombiano, el concejo municipal aprobó un proyecto que autoriza la explotación minera en una zona de páramo que abastece de agua a varias veredas. Ante esta situación, un grupo de ciudadanos recolectó firmas equivalentes al 10 % del censo electoral local para que los habitantes del municipio decidan directamente en las urnas si están de acuerdo o no con el desarrollo de dicha actividad en su territorio."}, "pregunta": "De acuerdo con la Constitución Política de Colombia, el mecanismo de participación que están promoviendo los ciudadanos se denomina:", "opciones": {"A": "Acción de tutela.", "B": "Consulta popular.", "C": "Revocatoria del mandato.", "D": "Cabildo abierto."}, "respuesta_correcta": "B", "explicacion": "La consulta popular es el mecanismo mediante el cual se somete una pregunta de trascendencia nacional, departamental o municipal a consideración del pueblo para que este se pronuncie formalmente en las urnas.", "analisis_distractores": {"A": "La tutela es una acción judicial para proteger derechos fundamentales vulnerados, no una votación en urnas.", "C": "La revocatoria busca dar por terminado el mandato de un gobernador o alcalde, no decidir sobre un proyecto minero.", "D": "El cabildo abierto es una reunión pública para discutir asuntos de interés, pero no implica votación decisoria en urnas."}}, {"id": "SOC-2026-002", "area": "Sociales y Ciudadanas", "competencia": "Interpretación y análisis de perspectivas", "dificultad": "Alta", "contexto": {"tipo": "texto", "titulo": "Debate sobre la peatonalización del centro histórico", "contenido": "La alcaldía de una ciudad intermedia propuso peatonalizar diez cuadras de su centro histórico para reducir la contaminación auditiva y fomentar el turismo cultural. Mientras las asociaciones ambientales y colectivos de ciclistas respaldan la medida argumentando beneficios en salud pública, la asociación de comerciantes mayoristas se opone señalando que el cierre vehicular dificultará el cargue y descargue de mercancías y reducirá sus ventas."}, "pregunta": "En este conflicto urbano, ¿cuál es el eje central de la tensión entre las partes involucradas?", "opciones": {"A": "La disputa entre la preservación ambiental y el desarrollo de la actividad logística y comercial tradicional.", "B": "El desacuerdo sobre la legalidad de cobrar impuestos a los turistas extranjeros.", "C": "La oposición de los ciclistas a que se construyan zonas verdes en el centro histórico.", "D": "El interés de la alcaldía por eliminar por completo el comercio formal en la ciudad."}, "respuesta_correcta": "A", "explicacion": "El conflicto enfrenta dos intereses legítimos pero en tensión: por un lado, la sostenibilidad ambiental y el espacio público peatonal; por otro, la operatividad logística y económica de los comerciantes del sector.", "analisis_distractores": {"B": "El texto no menciona impuestos a turistas.", "C": "Los ciclistas apoyan la medida, no se oponen a ella.", "D": "La alcaldía busca fomentar el turismo cultural, no eliminar el comercio formal."}}, {"id": "CN-2026-001", "area": "Ciencias Naturales", "competencia": "Indagación", "dificultad": "Media", "contexto": {"tipo": "texto_e_imagen", "titulo": "Efecto de la temperatura en la actividad enzimática", "contenido": "Un grupo de estudiantes midió la velocidad de reacción de una enzima digestiva humana a diferentes temperaturas manteniendo constante el pH en 7,0 y la concentración de sustrato. Los resultados se muestran en la siguiente curva.", "svg": "<svg viewBox='0 0 420 210' xmlns='http://www.w3.org/2000/svg' style='width:100%;max-width:420px;background:#ffffff;border-radius:8px;padding:8px;border:1px solid #e2e8f0'><text x='210' y='20' text-anchor='middle' font-size='12' font-weight='bold' fill='#0f172a'>Velocidad de Reacción vs. Temperatura (°C)</text><line x1='55' y1='170' x2='390' y2='170' stroke='#64748b' stroke-width='1.5'/><line x1='55' y1='35' x2='55' y2='170' stroke='#64748b' stroke-width='1.5'/><path d='M 65 162 Q 165 140 215 45 Q 250 115 285 166 L 365 168' fill='none' stroke='#10b981' stroke-width='3'/><circle cx='215' cy='45' r='4' fill='#059669'/><line x1='215' y1='45' x2='215' y2='170' stroke='#94a3b8' stroke-dasharray='4'/><text x='215' y='185' text-anchor='middle' font-size='10' font-weight='bold' fill='#0f172a'>37°C</text><text x='110' y='185' text-anchor='middle' font-size='10' fill='#475569'>15°C</text><text x='285' y='185' text-anchor='middle' font-size='10' fill='#475569'>55°C</text><text x='365' y='185' text-anchor='middle' font-size='10' fill='#475569'>70°C</text><text x='22' y='105' text-anchor='middle' font-size='10' fill='#475569' transform='rotate(-90 22 105)'>Velocidad</text></svg>"}, "pregunta": "Con base en los resultados obtenidos, ¿por qué la velocidad de reacción cae abruptamente cuando la temperatura supera los 55 °C?", "opciones": {"A": "Porque el sustrato se congela e impide el contacto con la enzima.", "B": "Porque las altas temperaturas desnaturalizan la estructura tridimensional de la enzima.", "C": "Porque el pH de la solución cambia automáticamente a un medio fuertemente ácido.", "D": "Porque la enzima se convierte en un carbohidrato inactivo."}, "respuesta_correcta": "B", "explicacion": "Las enzimas son proteínas cuya función depende de su estructura tridimensional. Al superar su temperatura óptima (37 °C en enzimas humanas), el calor rompe los enlaces débiles que mantienen su forma (desnaturalización), perdiendo su capacidad catalítica.", "analisis_distractores": {"A": "La congelación ocurre a bajas temperaturas (0 °C o menos), no por encima de 55 °C.", "C": "El enunciado indica explícitamente que el pH se mantuvo constante en 7,0.", "D": "Una proteína no se transforma químicamente en un carbohidrato por efecto del calor."}}, {"id": "CN-2026-002", "area": "Ciencias Naturales", "competencia": "Explicación de fenómenos", "dificultad": "Media", "contexto": {"tipo": "texto", "titulo": "Transferencia de calor en recipientes de cocina", "contenido": "Al preparar una sopa en una olla metálica sobre la estufa, se observa que después de unos minutos todo el líquido alcanza una temperatura uniforme, aunque la llama calienta únicamente el fondo del recipiente. Además, el mango de plástico de la olla permanece frío al tacto mientras que el cuerpo metálico está muy caliente."}, "pregunta": "¿Qué mecanismos de transferencia de calor explican, respectivamente, el calentamiento uniforme del líquido y la baja temperatura del mango plástico?", "opciones": {"A": "Convección en el líquido y baja conductividad térmica del plástico.", "B": "Radiación en el líquido y alta conductividad térmica del plástico.", "C": "Conducción exclusiva en el líquido y sublimación en el plástico.", "D": "Evaporación en el mango y convección en el metal."}, "respuesta_correcta": "A", "explicacion": "En los fluidos (como la sopa), el calor se distribuye mediante corrientes de convección (el líquido caliente sube y el frío baja). Por su parte, el plástico es un aislante térmico con muy baja conductividad.", "analisis_distractores": {"B": "Si el plástico tuviera alta conductividad térmica, quemaría la mano al tocarlo.", "C": "La sublimación es un cambio de estado sólido a gas, no un mecanismo de aislamiento térmico.", "D": "La convección ocurre en fluidos, no en sólidos metálicos."}}, {"id": "ING-2026-001", "area": "Inglés", "competencia": "Comprensión de avisos y lugares (Parte 1)", "dificultad": "Baja", "contexto": {"tipo": "texto", "titulo": "Aviso público", "contenido": "PLEASE DO NOT FEED THE ANIMALS. SPECIAL DIET REQUIRED."}, "pregunta": "¿Dónde puede encontrar este aviso?", "opciones": {"A": "In a supermarket.", "B": "At a zoo.", "C": "In a library.", "D": "At a post office."}, "respuesta_correcta": "B", "explicacion": "El aviso pide no alimentar a los animales porque requieren una dieta especial, lo cual es característico de un zoológico (At a zoo).", "analisis_distractores": {"A": "En un supermercado no hay animales vivos para alimentar.", "C": "En una biblioteca los avisos se relacionan con el silencio y el cuidado de los libros.", "D": "En una oficina postal se gestionan envíos y correspondencia."}}, {"id": "ING-2026-002", "area": "Inglés", "competencia": "Comprensión de lectura inferencial (Parte 5)", "dificultad": "Media", "contexto": {"tipo": "texto", "titulo": "Urban Vertical Farming", "contenido": "As cities continue to expand, available agricultural land is shrinking rapidly. Vertical farming offers an innovative alternative by growing crops in stacked layers inside controlled indoor environments. Using LED lighting and hydroponic systems, these farms consume up to 90% less water than traditional agriculture and can operate year-round regardless of extreme weather conditions."}, "pregunta": "According to the text, one major advantage of vertical farming is that it:", "opciones": {"A": "Requires large areas of outdoor farmland to operate.", "B": "Depends heavily on seasonal rainfall to water the crops.", "C": "Produces food continuously without being affected by bad weather.", "D": "Uses 90% more electricity than traditional outdoor farms."}, "respuesta_correcta": "C", "explicacion": "El texto señala explícitamente que estas granjas pueden operar todo el año sin importar las condiciones climáticas extremas ('can operate year-round regardless of extreme weather conditions').", "analisis_distractores": {"A": "Se cultiva en interiores en capas apiladas, precisamente porque hay poca tierra agrícola disponible.", "B": "Utiliza sistemas hidropónicos controlados, no depende de la lluvia estacional.", "D": "El texto menciona que usa 90% menos agua, no 90% más electricidad."}}];
+
+    const AREAS_META = [
+      { name: 'Lectura Crítica', icon: '📚', weight: 3, color: 'blue', desc: 'Textos continuos, discontinuos y evaluación crítica.' },
+      { name: 'Matemáticas', icon: '📐', weight: 3, color: 'indigo', desc: 'Interpretación de gráficas, álgebra, geometría y estadística.' },
+      { name: 'Sociales y Ciudadanas', icon: '🌎', weight: 3, color: 'amber', desc: 'Constitución, pensamiento social y análisis de perspectivas.' },
+      { name: 'Ciencias Naturales', icon: '🔬', weight: 3, color: 'emerald', desc: 'Biología, física, química e indagación científica.' },
+      { name: 'Inglés', icon: '💬', weight: 1, color: 'violet', desc: 'Avisos, gramática funcional y comprensión lectora A- a B1.' }
+    ];
+
+    let questionBank = [];
+    let userStats = {
+      answeredIds: {},
+      wrongIds: [],
+      streak: 1,
+      lastDate: new Date().toDateString()
+    };
+
+    let currentSession = {
+      mode: 'practice',
+      questions: [],
+      index: 0,
+      answers: {},
+      flagged: {},
+      timerSeconds: 0,
+      timerInterval: null,
+      reviewOnly: false
+    };
+
+    // Initialization
+    async function initApp() {
+      loadTheme();
+      loadStats();
+      await loadQuestionBank();
+      renderDashboard();
+    }
+
+    function loadTheme() {
+      const saved = localStorage.getItem('saberpro_theme');
+      if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+        document.getElementById('theme-icon').textContent = '☀️';
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('saberpro_theme', isDark ? 'dark' : 'light');
+      document.getElementById('theme-icon').textContent = isDark ? '☀️' : '🌙';
+    }
+
+    function loadStats() {
+      const raw = localStorage.getItem('saberpro_stats');
+      if (raw) {
+        try {
+          userStats = JSON.parse(raw);
+        } catch (e) {}
+      }
+      const today = new Date().toDateString();
+      if (userStats.lastDate !== today) {
+        userStats.streak = (userStats.streak || 0) + 1;
+        userStats.lastDate = today;
+        saveStats();
+      }
+    }
+
+    function saveStats() {
+      localStorage.setItem('saberpro_stats', JSON.stringify(userStats));
+    }
+
+    async function loadQuestionBank() {
+      const customRaw = localStorage.getItem('saberpro_custom_bank');
+      if (customRaw) {
+        try {
+          const parsed = JSON.parse(customRaw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            questionBank = parsed;
+            updateBankBadges();
+            return;
+          }
+        } catch (e) {}
+      }
+
+      // Try fetching external JSON when hosted on GitHub Pages / HTTP server
+      try {
+        const res = await fetch('./data/banco_preguntas.json');
+        if (res.ok) {
+          const externalData = await res.json();
+          if (Array.isArray(externalData) && externalData.length > 0) {
+            questionBank = externalData;
+            updateBankBadges();
+            return;
+          }
+        }
+      } catch (e) {
+        // Fallback to embedded DEFAULT_QUESTIONS on file:// protocol
+      }
+
+      questionBank = [...DEFAULT_QUESTIONS];
+      updateBankBadges();
+    }
+
+    function updateBankBadges() {
+      document.getElementById('bank-badge').textContent = `${questionBank.length} preguntas`;
+      document.getElementById('modal-bank-count').textContent = `${questionBank.length} ítems`;
+    }
+
+    function renderDashboard() {
+      document.getElementById('view-home').classList.remove('hidden');
+      document.getElementById('view-quiz').classList.add('hidden');
+      document.getElementById('view-results').classList.add('hidden');
+
+      const entries = Object.values(userStats.answeredIds);
+      const totalAnswered = entries.length;
+      const totalCorrect = entries.filter(x => x.correct).length;
+      const accuracy = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
+
+      document.getElementById('stat-answered').textContent = totalAnswered;
+      document.getElementById('stat-accuracy').textContent = `${accuracy}%`;
+      document.getElementById('stat-errors').textContent = userStats.wrongIds.length;
+      document.getElementById('streak-badge').textContent = `🔥 ${userStats.streak} ${userStats.streak === 1 ? 'día' : 'días'}`;
+
+      // Weighted ICFES score estimation (0-500)
+      if (totalAnswered > 0) {
+        let weightedSum = 0;
+        let totalWeight = 0;
+        AREAS_META.forEach(area => {
+          const areaQs = questionBank.filter(q => q.area === area.name);
+          const answeredInArea = areaQs.filter(q => userStats.answeredIds[q.id]);
+          const areaPct = answeredInArea.length > 0
+            ? answeredInArea.filter(q => userStats.answeredIds[q.id].correct).length / answeredInArea.length
+            : (totalCorrect / totalAnswered);
+          weightedSum += (areaPct * 100) * area.weight;
+          totalWeight += area.weight;
+        });
+        const icfesScore = Math.round((weightedSum / totalWeight) * 5);
+        document.getElementById('stat-global-score').textContent = icfesScore;
+      } else {
+        document.getElementById('stat-global-score').textContent = '---';
+      }
+
+      // Error Notebook Banner
+      const errBanner = document.getElementById('error-notebook-banner');
+      if (userStats.wrongIds.length > 0) {
+        errBanner.classList.remove('hidden');
+        document.getElementById('error-notebook-text').textContent =
+          `Tienes ${userStats.wrongIds.length} pregunta(s) fallada(s) guardadas para reforzar.`;
+      } else {
+        errBanner.classList.add('hidden');
+      }
+
+      // Areas Grid
+      const grid = document.getElementById('areas-grid');
+      grid.innerHTML = '';
+      AREAS_META.forEach(area => {
+        const count = questionBank.filter(q => q.area === area.name).length;
+        const card = document.createElement('div');
+        card.className = 'bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-blue-400 dark:hover:border-blue-600 transition flex flex-col justify-between';
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-2xl">${area.icon}</span>
+              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                ${count} ítems
+              </span>
+            </div>
+            <h3 class="font-bold text-base mb-1">${area.name}</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-4">${area.desc}</p>
+          </div>
+          <button onclick="startQuiz({ mode: 'practice', area: '${area.name}', count: 10 })"
+            class="w-full py-2 rounded-xl bg-slate-100 hover:bg-blue-600 text-slate-800 hover:text-white dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-blue-600 text-xs font-bold transition">
+            Practicar Área →
+          </button>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function startQuiz({ mode, area, count, customList = null }) {
+      clearInterval(currentSession.timerInterval);
+      let pool = customList
+        ? [...customList]
+        : (area === 'ALL' ? [...questionBank] : questionBank.filter(q => q.area === area));
+
+      if (pool.length === 0) {
+        alert('No hay preguntas disponibles para esta selección.');
+        return;
+      }
+
+      // Shuffle pool
+      pool.sort(() => Math.random() - 0.5);
+      const selected = pool.slice(0, Math.min(count, pool.length));
+
+      currentSession = {
+        mode,
+        questions: selected,
+        index: 0,
+        answers: {},
+        flagged: {},
+        timerSeconds: mode === 'exam' ? selected.length * 120 : 0, // 2 mins per question in exam mode
+        timerInterval: null,
+        reviewOnly: false
+      };
+
+      document.getElementById('view-home').classList.add('hidden');
+      document.getElementById('view-results').classList.add('hidden');
+      document.getElementById('view-quiz').classList.remove('hidden');
+
+      document.getElementById('quiz-mode-label').textContent =
+        mode === 'exam' ? 'Simulacro Contrarreloj' : 'Modo Práctica Guiada';
+
+      const timerEl = document.getElementById('quiz-timer');
+      if (mode === 'exam') {
+        timerEl.classList.remove('hidden');
+        updateTimerDisplay();
+        currentSession.timerInterval = setInterval(() => {
+          currentSession.timerSeconds--;
+          updateTimerDisplay();
+          if (currentSession.timerSeconds <= 0) {
+            clearInterval(currentSession.timerInterval);
+            finishQuiz();
+          }
+        }, 1000);
+      } else {
+        timerEl.classList.add('hidden');
+      }
+
+      renderQuestion();
+    }
+
+    function startErrorReview() {
+      const errorQuestions = questionBank.filter(q => userStats.wrongIds.includes(q.id));
+      startQuiz({ mode: 'practice', area: 'ERRORS', count: errorQuestions.length, customList: errorQuestions });
+    }
+
+    function updateTimerDisplay() {
+      const mins = Math.floor(currentSession.timerSeconds / 60);
+      const secs = currentSession.timerSeconds % 60;
+      document.getElementById('quiz-timer').textContent =
+        `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function renderQuestion() {
+      const q = currentSession.questions[currentSession.index];
+      const total = currentSession.questions.length;
+
+      document.getElementById('quiz-progress-text').textContent = `Pregunta ${currentSession.index + 1} de ${total}`;
+      document.getElementById('q-area-badge').textContent = q.area;
+      document.getElementById('q-difficulty-badge').textContent = `Dificultad: ${q.dificultad || 'Media'}`;
+      document.getElementById('q-context-title').textContent = q.contexto?.titulo || 'Contexto';
+      document.getElementById('q-context-body').innerHTML = `<p>${q.contexto?.contenido || ''}</p>`;
+      document.getElementById('q-competencia').textContent = `Competencia: ${q.competencia || 'General'}`;
+
+      const mediaDiv = document.getElementById('q-context-media');
+      mediaDiv.innerHTML = '';
+      if (q.contexto?.svg) {
+        mediaDiv.innerHTML = q.contexto.svg;
+      } else if (q.contexto?.imagen_url) {
+        mediaDiv.innerHTML = `<img src="${q.contexto.imagen_url}" alt="Gráfica de apoyo" class="rounded-lg max-h-64 object-contain" />`;
+      }
+
+      document.getElementById('q-prompt').textContent = q.pregunta;
+
+      // Flag button state
+      const isFlagged = !!currentSession.flagged[q.id];
+      const flagBtn = document.getElementById('btn-flag');
+      flagBtn.classList.toggle('bg-amber-100', isFlagged);
+      flagBtn.classList.toggle('dark:bg-amber-950', isFlagged);
+      flagBtn.classList.toggle('border-amber-400', isFlagged);
+
+      // Render Options
+      const optionsContainer = document.getElementById('q-options');
+      optionsContainer.innerHTML = '';
+      const userChoice = currentSession.answers[q.id];
+      const showCorrection = (currentSession.mode === 'practice' && !!userChoice) || currentSession.reviewOnly;
+
+      ['A', 'B', 'C', 'D'].forEach(letter => {
+        if (!q.opciones[letter]) return;
+        const btn = document.createElement('button');
+        let styleClass = 'border-slate-200 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-500 bg-slate-50/50 dark:bg-slate-800/40';
+
+        if (showCorrection) {
+          if (letter === q.respuesta_correcta) {
+            styleClass = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100';
+          } else if (letter === userChoice && userChoice !== q.respuesta_correcta) {
+            styleClass = 'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100';
+          } else {
+            styleClass = 'border-slate-200 dark:border-slate-800 opacity-60';
+          }
+        } else if (userChoice === letter) {
+          styleClass = 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 ring-1 ring-blue-600';
+        }
+
+        btn.className = `w-full text-left p-3.5 rounded-xl border-2 transition flex items-start gap-3 ${styleClass}`;
+        btn.disabled = showCorrection;
+        btn.onclick = () => selectOption(letter);
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+            ${letter}
+          </span>
+          <span class="text-sm leading-snug pt-0.5">${q.opciones[letter]}</span>
+        `;
+        optionsContainer.appendChild(btn);
+      });
+
+      // Render Feedback if applicable
+      const fbBox = document.getElementById('q-feedback');
+      if (showCorrection) {
+        const isCorrect = userChoice === q.respuesta_correcta;
+        fbBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'dark:bg-emerald-950/40', 'dark:border-emerald-800', 'bg-rose-50', 'border-rose-200', 'dark:bg-rose-950/40', 'dark:border-rose-800');
+        if (isCorrect) {
+          fbBox.classList.add('bg-emerald-50', 'border-emerald-200', 'dark:bg-emerald-950/40', 'dark:border-emerald-800');
+          document.getElementById('feedback-icon').textContent = '✅';
+          document.getElementById('feedback-title').textContent = '¡Respuesta Correcta!';
+        } else {
+          fbBox.classList.add('bg-rose-50', 'border-rose-200', 'dark:bg-rose-950/40', 'dark:border-rose-800');
+          document.getElementById('feedback-icon').textContent = '💡';
+          document.getElementById('feedback-title').textContent = `Respuesta Correcta: Opción ${q.respuesta_correcta}`;
+        }
+        document.getElementById('feedback-explanation').textContent = q.explicacion || '';
+
+        const distList = document.getElementById('feedback-distractors');
+        distList.innerHTML = '';
+        if (q.analisis_distractores) {
+          Object.entries(q.analisis_distractores).forEach(([opt, reason]) => {
+            const li = document.createElement('li');
+            li.innerHTML = `<strong>Opción ${opt}:</strong> ${reason}`;
+            distList.appendChild(li);
+          });
+        }
+      } else {
+        fbBox.classList.add('hidden');
+      }
+
+      // Navigation buttons
+      document.getElementById('btn-prev').disabled = currentSession.index === 0;
+      const nextBtn = document.getElementById('btn-next');
+      if (currentSession.index === total - 1) {
+        nextBtn.textContent = currentSession.reviewOnly ? 'Ver Resultados' : 'Finalizar ✓';
+      } else {
+        nextBtn.textContent = 'Siguiente →';
+      }
+
+      renderQuestionGrid();
+    }
+
+    function selectOption(letter) {
+      const q = currentSession.questions[currentSession.index];
+      currentSession.answers[q.id] = letter;
+      const isCorrect = letter === q.respuesta_correcta;
+
+      // Persist stats
+      userStats.answeredIds[q.id] = { correct: isCorrect, choice: letter };
+      if (!isCorrect) {
+        if (!userStats.wrongIds.includes(q.id)) userStats.wrongIds.push(q.id);
+      } else {
+        userStats.wrongIds = userStats.wrongIds.filter(id => id !== q.id);
+      }
+      saveStats();
+      renderQuestion();
+    }
+
+    function toggleFlagQuestion() {
+      const q = currentSession.questions[currentSession.index];
+      currentSession.flagged[q.id] = !currentSession.flagged[q.id];
+      renderQuestion();
+    }
+
+    function toggleQuestionGrid() {
+      document.getElementById('question-grid-panel').classList.toggle('hidden');
+    }
+
+    function renderQuestionGrid() {
+      const container = document.getElementById('question-grid-buttons');
+      container.innerHTML = '';
+      currentSession.questions.forEach((q, idx) => {
+        const answered = !!currentSession.answers[q.id];
+        const flagged = !!currentSession.flagged[q.id];
+        const active = idx === currentSession.index;
+
+        const btn = document.createElement('button');
+        btn.className = `w-9 h-9 rounded-lg text-xs font-bold border transition relative ${
+          active ? 'ring-2 ring-blue-600 border-blue-600' : 'border-slate-200 dark:border-slate-700'
+        } ${
+          answered ? 'bg-blue-600 text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+        }`;
+        btn.textContent = idx + 1;
+        if (flagged) {
+          btn.innerHTML += `<span class="absolute -top-1 -right-1 text-[10px]">🚩</span>`;
+        }
+        btn.onclick = () => {
+          currentSession.index = idx;
+          renderQuestion();
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function toggleMobileContext() {
+      const panel = document.getElementById('context-panel');
+      const arrow = document.getElementById('mobile-context-arrow');
+      const isHidden = panel.classList.toggle('hidden');
+      arrow.textContent = isHidden ? 'Mostrar ▼' : 'Ocultar ▲';
+    }
+
+    function prevQuestion() {
+      if (currentSession.index > 0) {
+        currentSession.index--;
+        renderQuestion();
+      }
+    }
+
+    function nextQuestion() {
+      if (currentSession.index < currentSession.questions.length - 1) {
+        currentSession.index++;
+        renderQuestion();
+      } else {
+        finishQuiz();
+      }
+    }
+
+    function confirmExitQuiz() {
+      if (confirm('¿Deseas salir de la sesión actual? Tu progreso respondido ya quedó guardado.')) {
+        clearInterval(currentSession.timerInterval);
+        renderDashboard();
+      }
+    }
+
+    function finishQuiz() {
+      clearInterval(currentSession.timerInterval);
+      document.getElementById('view-quiz').classList.add('hidden');
+      document.getElementById('view-results').classList.remove('hidden');
+
+      const total = currentSession.questions.length;
+      let correctCount = 0;
+      const byArea = {};
+
+      currentSession.questions.forEach(q => {
+        if (!byArea[q.area]) byArea[q.area] = { total: 0, correct: 0 };
+        byArea[q.area].total++;
+        if (currentSession.answers[q.id] === q.respuesta_correcta) {
+          correctCount++;
+          byArea[q.area].correct++;
+        }
+      });
+
+      const pct = Math.round((correctCount / total) * 100);
+      const icfesEst = Math.round(pct * 5);
+
+      document.getElementById('results-subtitle').textContent =
+        `Completaste ${total} preguntas en ${currentSession.mode === 'exam' ? 'Simulacro Contrarreloj' : 'Modo Práctica'}.`;
+      document.getElementById('res-score').textContent = `${pct}%`;
+      document.getElementById('res-correct').textContent = `${correctCount}/${total}`;
+      document.getElementById('res-icfes').textContent = icfesEst;
+
+      const breakdown = document.getElementById('results-breakdown');
+      breakdown.innerHTML = '<h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Desempeño por Área</h4>';
+      Object.entries(byArea).forEach(([area, data]) => {
+        const areaPct = Math.round((data.correct / data.total) * 100);
+        breakdown.innerHTML += `
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between">
+            <span class="text-xs font-bold">${area}</span>
+            <span class="text-xs font-semibold text-blue-600 dark:text-blue-400">${data.correct}/${data.total} (${areaPct}%)</span>
+          </div>
+        `;
+      });
+    }
+
+    function reviewSessionAnswers() {
+      currentSession.reviewOnly = true;
+      currentSession.index = 0;
+      document.getElementById('view-results').classList.add('hidden');
+      document.getElementById('view-quiz').classList.remove('hidden');
+      renderQuestion();
+    }
+
+    function goHome() {
+      clearInterval(currentSession.timerInterval);
+      renderDashboard();
+    }
+
+    // JSON Bank Management
+    function openBankModal() {
+      updateBankBadges();
+      document.getElementById('import-status').textContent = '';
+      document.getElementById('bank-modal').classList.remove('hidden');
+    }
+
+    function closeBankModal() {
+      document.getElementById('bank-modal').classList.add('hidden');
+    }
+
+    function exportBankJSON() {
+      const blob = new Blob([JSON.stringify(questionBank, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'banco_preguntas_icfes.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBankJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!Array.isArray(data) || !data[0]?.pregunta || !data[0]?.opciones) {
+            throw new Error('Formato JSON inválido. Debe ser un arreglo de preguntas ICFES.');
+          }
+          questionBank = data;
+          localStorage.setItem('saberpro_custom_bank', JSON.stringify(questionBank));
+          updateBankBadges();
+          renderDashboard();
+          const st = document.getElementById('import-status');
+          st.className = 'text-xs mt-2 font-semibold text-emerald-600';
+          st.textContent = `✓ Se cargaron ${questionBank.length} preguntas correctamente.`;
+        } catch (err) {
+          const st = document.getElementById('import-status');
+          st.className = 'text-xs mt-2 font-semibold text-rose-600';
+          st.textContent = `Error: ${err.message}`;
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetBankDefault() {
+      localStorage.removeItem('saberpro_custom_bank');
+      questionBank = [...DEFAULT_QUESTIONS];
+      updateBankBadges();
+      renderDashboard();
+      const st = document.getElementById('import-status');
+      st.className = 'text-xs mt-2 font-semibold text-blue-600';
+      st.textContent = 'Banco restaurado a los valores originales.';
+    }
+
+    initApp();
+  </script>
+</body>
+</html>

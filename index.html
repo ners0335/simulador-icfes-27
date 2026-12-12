@@ -10,6 +10,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Barra Flotante Contextual para Resaltar Texto en Amarillo -->
+  <div id="highlight-floating-bar" class="fixed z-50 hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white shadow-xl border border-slate-700 text-xs font-bold">
+    <button type="button" onmousedown="event.preventDefault(); applyYellowHighlight();" ontouchstart="event.preventDefault(); applyYellowHighlight();" class="flex items-center gap-1.5 text-amber-300 hover:text-amber-200">
+      <span>🖍️</span>
+      <span>Resaltar en amarillo</span>
+    </button>
+  </div>
+
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -52,6 +60,24 @@
     .dark .custom-scroll::-webkit-scrollbar-thumb {
       background-color: rgba(100, 116, 139, 0.5);
     }
+    .icfes-highlight {
+      background-color: #fef08a;
+      color: #1e293b;
+      padding: 0.05rem 0.2rem;
+      border-radius: 0.25rem;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+    .dark .icfes-highlight {
+      background-color: rgba(250, 204, 21, 0.32);
+      color: #fef9c3;
+    }
+    .icfes-highlight:hover {
+      background-color: #fde047;
+    }
+    .dark .icfes-highlight:hover {
+      background-color: rgba(250, 204, 21, 0.48);
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
@@ -79,7 +105,7 @@
         <!-- Indicador Banco Actual -->
         <span id="header-bank-badge" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800/60">
           <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span id="bank-count-label">20 preguntas calibradas</span>
+          <span id="bank-count-label">120 preguntas calibradas</span>
         </span>
 
         <!-- Toggle Tema Claro / Oscuro -->
@@ -788,6 +814,7 @@
       CUSTOM_QUESTIONS: 'saberpro11_custom_questions_v1',
       STATS: 'saberpro11_user_stats_v1',
       ERRORS: 'saberpro11_error_notebook_v1',
+      QUESTION_HISTORY: 'saberpro11_question_history_v1',
       THEME: 'saberpro11_theme_v1'
     };
 
@@ -800,23 +827,27 @@
     ];
 
     let appState = {
-      view: 'dashboard', // 'dashboard' | 'quiz' | 'results'
-      mode: 'practice',  // 'practice' | 'simulacro' | 'errors'
+      view: 'dashboard',
+      mode: 'practice',
       selectedArea: 'Todas',
       questions: [],
       currentIndex: 0,
-      userAnswers: {},     // { questionId: 'A' | 'B' | 'C' | 'D' }
-      flagged: {},         // { questionId: true }
-      revealed: {},        // { questionId: true } (para modo práctica)
+      userAnswers: {},
+      flagged: {},
+      revealed: {},
+      eliminatedOptions: {},
+      highlightedContextHtml: {},
       mobileContextOpen: false,
       timerSeconds: 0,
       timerInterval: null,
-      lastResultSummary: null
+      lastResultSummary: null,
+      sessionSmartInfo: null
     };
 
     let remoteBankQuestions = [];
+    let longPressTimer = null;
+    let longPressTriggered = false;
 
-    // Sincronizar con data/banco_preguntas.json cuando está publicado en GitHub Pages
     async function loadRemoteBank() {
       try {
         const response = await fetch('./data/banco_preguntas.json', { cache: 'no-store' });
@@ -829,12 +860,9 @@
             renderApp();
           }
         }
-      } catch (e) {
-        // En entorno local file:// usa BASE_QUESTIONS embebidas automáticamente
-      }
+      } catch (e) {}
     }
 
-    // Cargar preguntas (Base/Remotas + Importadas en navegador sin duplicados)
     function getAllQuestions() {
       try {
         const sourceBase = remoteBankQuestions.length > 0 ? remoteBankQuestions : BASE_QUESTIONS;
@@ -859,7 +887,19 @@
       }
     }
 
-    // Estadísticas del estudiante
+    function getQuestionHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.QUESTION_HISTORY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveQuestionHistory(history) {
+      localStorage.setItem(STORAGE_KEYS.QUESTION_HISTORY, JSON.stringify(history));
+    }
+
     function getStats() {
       const defaultStats = {
         totalAnswered: 0,
@@ -889,7 +929,6 @@
       localStorage.setItem(STORAGE_KEYS.STATS, JSON.stringify(stats));
     }
 
-    // Cuaderno de Errores (IDs de preguntas falladas)
     function getErrorNotebookIds() {
       try {
         const raw = localStorage.getItem(STORAGE_KEYS.ERRORS);
@@ -903,7 +942,6 @@
       const stats = getStats();
       const today = new Date().toISOString().slice(0, 10);
 
-      // Actualizar racha
       if (!stats.lastActiveDate || stats.lastActiveDate !== today) {
         const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
         stats.streakDays = (stats.lastActiveDate === yesterday) ? stats.streakDays + 1 : 1;
@@ -920,42 +958,50 @@
 
       saveStats(stats);
 
-      // Actualizar cuaderno de errores
+      const history = getQuestionHistory();
+      const prev = history[question.id] || { attempts: 0, correctCount: 0, mastered: false, lastSeen: 0 };
+      history[question.id] = {
+        attempts: prev.attempts + 1,
+        correctCount: prev.correctCount + (isCorrect ? 1 : 0),
+        mastered: isCorrect,
+        lastSeen: Date.now()
+      };
+      saveQuestionHistory(history);
+
       let errors = getErrorNotebookIds();
       if (!isCorrect) {
         if (!errors.includes(question.id)) {
           errors.push(question.id);
         }
       } else {
-        // Si estaba en el cuaderno de errores y la acierta, la removemos
         errors = errors.filter(id => id !== question.id);
       }
       localStorage.setItem(STORAGE_KEYS.ERRORS, JSON.stringify(errors));
     }
 
-
     function resetAllCounters() {
       showConfirmDialog(
         'Reiniciar todos los contadores',
-        'Esta acción pondrá en cero tu puntaje estimado, precisión global, preguntas resueltas, dominio por área, racha diaria y cuaderno de errores. ¿Deseas continuar?',
+        'Esta acción pondrá en cero tu puntaje estimado, precisión global, preguntas resueltas, dominio por área, historial de preguntas vistas/dominadas, racha diaria y cuaderno de errores. ¿Deseas continuar?',
         () => {
           localStorage.removeItem(STORAGE_KEYS.STATS);
           localStorage.removeItem(STORAGE_KEYS.ERRORS);
+          localStorage.removeItem(STORAGE_KEYS.QUESTION_HISTORY);
           appState.userAnswers = {};
           appState.flagged = {};
           appState.revealed = {};
+          appState.eliminatedOptions = {};
+          appState.highlightedContextHtml = {};
           appState.lastResultSummary = null;
           renderApp();
-          showToast('Todos los contadores han sido reiniciados a cero.', 'info');
+          showToast('Todos los contadores e historial de dominio fueron reiniciados a cero.', 'info');
         }
       );
     }
 
-    // Calcular puntaje global estilo ICFES (0 - 500)
     function calculateEstimatedIcfesScore(stats) {
       if (stats.totalAnswered === 0) return 0;
       const areas = ['Lectura Crítica', 'Matemáticas', 'Sociales y Ciudadanas', 'Ciencias Naturales', 'Inglés'];
-      // Ponderación real aproximada ICFES: 4 áreas principales pesan 3 cada una, Inglés pesa 1 (total pesos = 13)
       const weights = {
         'Lectura Crítica': 3,
         'Matemáticas': 3,
@@ -978,11 +1024,39 @@
       return Math.round((weightedSum / totalWeight) * 5);
     }
 
-    /**
-     * ============================================================================
-     * UTILIDADES UI (Tema, Toast, Confirmación, Mezcla Aleatoria)
-     * ============================================================================
-     */
+    function buildSmartPracticeQueue(questionsList) {
+      const history = getQuestionHistory();
+      const unseen = [];
+      const unmastered = [];
+      const mastered = [];
+
+      questionsList.forEach(q => {
+        const record = history[q.id];
+        if (!record) {
+          unseen.push(q);
+        } else if (!record.mastered) {
+          unmastered.push(q);
+        } else {
+          mastered.push(q);
+        }
+      });
+
+      mastered.sort((a, b) => (history[a.id]?.lastSeen || 0) - (history[b.id]?.lastSeen || 0));
+
+      const orderedQueue = [
+        ...shuffleArray(unseen),
+        ...shuffleArray(unmastered),
+        ...mastered
+      ];
+
+      return {
+        queue: orderedQueue,
+        unseenCount: unseen.length,
+        unmasteredCount: unmastered.length,
+        masteredCount: mastered.length
+      };
+    }
+
     function initTheme() {
       const saved = localStorage.getItem(STORAGE_KEYS.THEME);
       if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
@@ -1016,7 +1090,7 @@
       setTimeout(() => {
         toast.classList.add('opacity-0', 'translate-y-2');
         setTimeout(() => toast.remove(), 300);
-      }, 3200);
+      }, 3400);
     }
 
     function showConfirmDialog(title, message, onConfirm) {
@@ -1053,11 +1127,167 @@
       if (badge) badge.textContent = `${total} preguntas calibradas`;
     }
 
-    /**
-     * ============================================================================
-     * NAVEGACIÓN Y CONTROL DE SESIONES
-     * ============================================================================
-     */
+    function hideFloatingHighlightBar() {
+      const bar = document.getElementById('highlight-floating-bar');
+      if (bar) {
+        bar.classList.add('hidden');
+        bar.classList.remove('flex');
+      }
+    }
+
+    function handleTextSelectionCheck() {
+      if (appState.view !== 'quiz') {
+        hideFloatingHighlightBar();
+        return;
+      }
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+        hideFloatingHighlightBar();
+        return;
+      }
+      const selectedText = selection.toString().trim();
+      if (selectedText.length < 2) {
+        hideFloatingHighlightBar();
+        return;
+      }
+
+      const range = selection.getRangeAt(0);
+      const commonAncestor = range.commonAncestorContainer.nodeType === 1
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer.parentElement;
+
+      const highlightZone = commonAncestor ? commonAncestor.closest('.icfes-highlightable-zone') : null;
+      if (!highlightZone) {
+        hideFloatingHighlightBar();
+        return;
+      }
+
+      const rect = range.getBoundingClientRect();
+      const bar = document.getElementById('highlight-floating-bar');
+      if (bar && rect.width > 0) {
+        const topPos = Math.max(70, rect.top - 44);
+        const leftPos = Math.min(window.innerWidth - 190, Math.max(12, rect.left + rect.width / 2 - 85));
+        bar.style.top = `${topPos}px`;
+        bar.style.left = `${leftPos}px`;
+        bar.classList.remove('hidden');
+        bar.classList.add('flex');
+      }
+    }
+
+    function applyYellowHighlight() {
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
+
+      const range = selection.getRangeAt(0);
+      const commonAncestor = range.commonAncestorContainer.nodeType === 1
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer.parentElement;
+      const highlightZone = commonAncestor ? commonAncestor.closest('.icfes-highlightable-zone') : null;
+      if (!highlightZone) return;
+
+      try {
+        const mark = document.createElement('mark');
+        mark.className = 'icfes-highlight';
+        mark.title = 'Clic para quitar resaltado';
+        const extracted = range.extractContents();
+        mark.appendChild(extracted);
+        range.insertNode(mark);
+        selection.removeAllRanges();
+        hideFloatingHighlightBar();
+
+        const q = appState.questions[appState.currentIndex];
+        if (q) {
+          appState.highlightedContextHtml[q.id] = highlightZone.innerHTML;
+          renderApp();
+        }
+      } catch (e) {
+        selection.removeAllRanges();
+        hideFloatingHighlightBar();
+        showToast('Selecciona un fragmento continuo dentro de un mismo párrafo para resaltarlo.', 'info');
+      }
+    }
+
+    function handleHighlightZoneClick(event) {
+      const mark = event.target.closest('mark.icfes-highlight');
+      if (!mark) return;
+      const zone = mark.closest('.icfes-highlightable-zone');
+      if (!zone) return;
+
+      const textNode = document.createTextNode(mark.textContent);
+      mark.parentNode.replaceChild(textNode, mark);
+      zone.normalize();
+
+      const q = appState.questions[appState.currentIndex];
+      if (q) {
+        const hasMarks = zone.querySelector('mark.icfes-highlight');
+        if (hasMarks) {
+          appState.highlightedContextHtml[q.id] = zone.innerHTML;
+        } else {
+          delete appState.highlightedContextHtml[q.id];
+        }
+        renderApp();
+      }
+    }
+
+    function clearQuestionHighlights(qId) {
+      delete appState.highlightedContextHtml[qId];
+      hideFloatingHighlightBar();
+      renderApp();
+      showToast('Resaltados eliminados.', 'info');
+    }
+
+    function toggleEliminateOption(optionKey) {
+      const q = appState.questions[appState.currentIndex];
+      if (!q) return;
+      if (appState.mode !== 'simulacro' && appState.revealed[q.id]) return;
+
+      if (!appState.eliminatedOptions[q.id]) {
+        appState.eliminatedOptions[q.id] = {};
+      }
+      const nextState = !appState.eliminatedOptions[q.id][optionKey];
+      appState.eliminatedOptions[q.id][optionKey] = nextState;
+
+      if (nextState && appState.userAnswers[q.id] === optionKey) {
+        delete appState.userAnswers[q.id];
+      }
+
+      renderApp();
+    }
+
+    function handleOptionContextMenu(event, optionKey) {
+      event.preventDefault();
+      toggleEliminateOption(optionKey);
+    }
+
+    function handleOptionTouchStart(optionKey) {
+      longPressTriggered = false;
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(() => {
+        longPressTriggered = true;
+        toggleEliminateOption(optionKey);
+      }, 420);
+    }
+
+    function handleOptionTouchEnd() {
+      clearTimeout(longPressTimer);
+    }
+
+    function handleOptionClick(optionKey) {
+      if (longPressTriggered) {
+        longPressTriggered = false;
+        return;
+      }
+      const q = appState.questions[appState.currentIndex];
+      if (!q) return;
+
+      if (appState.eliminatedOptions[q.id] && appState.eliminatedOptions[q.id][optionKey]) {
+        toggleEliminateOption(optionKey);
+        return;
+      }
+
+      selectOption(optionKey);
+    }
+
     function stopTimer() {
       if (appState.timerInterval) {
         clearInterval(appState.timerInterval);
@@ -1067,6 +1297,7 @@
 
     function navigateTo(view) {
       stopTimer();
+      hideFloatingHighlightBar();
       appState.view = view;
       renderApp();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1074,32 +1305,50 @@
 
     function startPractice(area = 'Todas') {
       const all = getAllQuestions();
-      let filtered = area === 'Todas' ? all : all.filter(q => q.area === area);
+      const filtered = area === 'Todas' ? all : all.filter(q => q.area === area);
 
       if (filtered.length === 0) {
         showToast(`No hay preguntas disponibles para ${area}.`, 'error');
         return;
       }
 
+      const smart = buildSmartPracticeQueue(filtered);
+
       appState = {
         ...appState,
         view: 'quiz',
         mode: 'practice',
         selectedArea: area,
-        questions: shuffleArray(filtered),
+        questions: smart.queue,
         currentIndex: 0,
         userAnswers: {},
         flagged: {},
         revealed: {},
-        mobileContextOpen: false
+        eliminatedOptions: {},
+        highlightedContextHtml: {},
+        mobileContextOpen: false,
+        sessionSmartInfo: {
+          unseen: smart.unseenCount,
+          unmastered: smart.unmasteredCount,
+          mastered: smart.masteredCount
+        }
       };
+
+      if (smart.unseenCount > 0) {
+        showToast(`Selección inteligente: ${smart.unseenCount} preguntas nuevas priorizadas.`, 'success');
+      } else if (smart.unmasteredCount > 0) {
+        showToast(`Repaso inteligente: ${smart.unmasteredCount} preguntas por reforzar priorizadas.`, 'info');
+      } else {
+        showToast('¡Ya dominaste todo este bloque! Iniciando ronda de repaso espaciado.', 'info');
+      }
+
       renderApp();
     }
 
     function startSimulacro(questionCount = 15) {
       const all = getAllQuestions();
-      const selected = shuffleArray(all).slice(0, Math.min(questionCount, all.length));
-      // 2 minutos por pregunta (estándar real ICFES ~2 min/ítem)
+      const smart = buildSmartPracticeQueue(all);
+      const selected = smart.queue.slice(0, Math.min(questionCount, all.length));
       const durationSec = selected.length * 120;
 
       appState = {
@@ -1112,8 +1361,11 @@
         userAnswers: {},
         flagged: {},
         revealed: {},
+        eliminatedOptions: {},
+        highlightedContextHtml: {},
         mobileContextOpen: false,
-        timerSeconds: durationSec
+        timerSeconds: durationSec,
+        sessionSmartInfo: null
       };
 
       stopTimer();
@@ -1156,7 +1408,10 @@
         userAnswers: {},
         flagged: {},
         revealed: {},
-        mobileContextOpen: false
+        eliminatedOptions: {},
+        highlightedContextHtml: {},
+        mobileContextOpen: false,
+        sessionSmartInfo: null
       };
       renderApp();
     }
@@ -1167,11 +1422,6 @@
       return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
     }
 
-    /**
-     * ============================================================================
-     * RENDERIZADO DE VISTAS
-     * ============================================================================
-     */
     function renderApp() {
       updateHeaderBankBadge();
       const container = document.getElementById('app-container');
@@ -1184,23 +1434,25 @@
       }
     }
 
-    // ----------------------------------------------------------------------------
-    // 1. VISTA DASHBOARD (INICIO)
-    // ----------------------------------------------------------------------------
     function renderDashboardView() {
       const stats = getStats();
       const allQuestions = getAllQuestions();
+      const history = getQuestionHistory();
       const errorIds = getErrorNotebookIds();
       const icfesScore = calculateEstimatedIcfesScore(stats);
       const accuracy = stats.totalAnswered > 0
         ? Math.round((stats.totalCorrect / stats.totalAnswered) * 100)
         : 0;
 
-      // Tarjetas de áreas
+      const totalMastered = allQuestions.filter(q => history[q.id]?.mastered).length;
+      const totalUnseen = allQuestions.filter(q => !history[q.id]).length;
+
       const areaCardsHtml = AREAS_INFO.map(area => {
-        const count = allQuestions.filter(q => q.area === area.name).length;
-        const areaStat = stats.byArea[area.name] || { answered: 0, correct: 0 };
-        const areaAcc = areaStat.answered > 0 ? Math.round((areaStat.correct / areaStat.answered) * 100) : 0;
+        const areaQs = allQuestions.filter(q => q.area === area.name);
+        const count = areaQs.length;
+        const masteredCount = areaQs.filter(q => history[q.id]?.mastered).length;
+        const unseenCount = areaQs.filter(q => !history[q.id]).length;
+        const coveragePct = count > 0 ? Math.round((masteredCount / count) * 100) : 0;
 
         return `
           <button onclick="startPractice('${area.name}')" class="group text-left p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
@@ -1209,9 +1461,17 @@
                 <span class="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
                   ${area.icon}
                 </span>
-                <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                  ${count} ítems
-                </span>
+                <div class="flex items-center gap-1.5">
+                  ${unseenCount > 0 ? `
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      ${unseenCount} nuevas
+                    </span>
+                  ` : `
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                      100% vista
+                    </span>
+                  `}
+                </div>
               </div>
               <h3 class="text-base font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                 ${area.name}
@@ -1220,9 +1480,14 @@
                 ${area.desc}
               </p>
             </div>
-            <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-              <span class="text-slate-500 dark:text-slate-400">Dominio: <strong class="text-slate-800 dark:text-slate-200">${areaAcc}%</strong></span>
-              <span class="font-semibold text-indigo-600 dark:text-indigo-400 group-hover:translate-x-0.5 transition-transform">Practicar →</span>
+            <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-500 dark:text-slate-400">Dominadas: <strong class="text-slate-800 dark:text-slate-200">${masteredCount}/${count}</strong></span>
+                <span class="font-semibold text-indigo-600 dark:text-indigo-400 group-hover:translate-x-0.5 transition-transform">Practicar →</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div class="h-full rounded-full bg-emerald-500 transition-all" style="width: ${coveragePct}%"></div>
+              </div>
             </div>
           </button>
         `;
@@ -1230,7 +1495,6 @@
 
       return `
         <div class="space-y-8">
-          <!-- Saludo y Acciones Principales -->
           <section class="rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-slate-900 text-white p-6 sm:p-8 shadow-lg relative overflow-hidden">
             <div class="relative z-10 max-w-3xl space-y-4">
               <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-xs font-semibold">
@@ -1242,11 +1506,12 @@
                 Entrena con preguntas reales y domina cada competencia del ICFES
               </h2>
               <p class="text-sm sm:text-base text-indigo-100 leading-relaxed">
-                Practica a tu ritmo con retroalimentación paso a paso o ponte a prueba en un simulacro contrarreloj con calificación estimada sobre 500 puntos.
+                Práctica inteligente sin repetir ítems ya dominados, subrayador amarillo en lecturas y descarte de opciones como en el cuadernillo real.
               </p>
               <div class="pt-2 flex flex-wrap gap-3">
                 <button onclick="startPractice('Todas')" class="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-md transition-all flex items-center gap-2">
-                  <span>⚡ Práctica Rápida Mixta</span>
+                  <span>⚡ Práctica Rápida Inteligente</span>
+                  ${totalUnseen > 0 ? `<span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-950/15 font-extrabold">${totalUnseen} nuevas</span>` : ''}
                 </button>
                 <button onclick="startSimulacro(15)" class="px-5 py-3 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white font-bold text-sm border border-white/25 transition-all flex items-center gap-2">
                   <span>⏱️ Simulacro Contrarreloj (15 ítems)</span>
@@ -1261,7 +1526,6 @@
             </div>
           </section>
 
-          <!-- Tarjetas de Métricas del Estudiante -->
           <section class="space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -1275,68 +1539,65 @@
               </button>
             </div>
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Puntaje Estimado</span>
-                <span class="text-lg">🎯</span>
+              <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Puntaje Estimado</span>
+                  <span class="text-lg">🎯</span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-1.5">
+                  <span class="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400">${icfesScore}</span>
+                  <span class="text-xs font-semibold text-slate-400">/ 500</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Ponderación oficial ICFES</p>
               </div>
-              <div class="mt-2 flex items-baseline gap-1.5">
-                <span class="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400">${icfesScore}</span>
-                <span class="text-xs font-semibold text-slate-400">/ 500</span>
-              </div>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Ponderación oficial ICFES</p>
-            </div>
 
-            <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Precisión Global</span>
-                <span class="text-lg">📈</span>
+              <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Precisión Global</span>
+                  <span class="text-lg">📈</span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-1">
+                  <span class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">${accuracy}%</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${stats.totalCorrect} aciertos de ${stats.totalAnswered}</p>
               </div>
-              <div class="mt-2 flex items-baseline gap-1">
-                <span class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">${accuracy}%</span>
-              </div>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${stats.totalCorrect} aciertos de ${stats.totalAnswered}</p>
-            </div>
 
-            <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Preguntas Resueltas</span>
-                <span class="text-lg">✅</span>
+              <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Cobertura del Banco</span>
+                  <span class="text-lg">🧠</span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-1.5">
+                  <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">${totalMastered}</span>
+                  <span class="text-xs font-semibold text-slate-400">/ ${allQuestions.length} dominadas</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${totalUnseen} preguntas aún sin ver</p>
               </div>
-              <div class="mt-2 flex items-baseline gap-1.5">
-                <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">${stats.totalAnswered}</span>
-                <span class="text-xs font-semibold text-slate-400">ítems</span>
-              </div>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Banco activo: ${allQuestions.length} preguntas</p>
-            </div>
 
-            <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Racha de Estudio</span>
-                <span class="text-lg">🔥</span>
+              <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Racha de Estudio</span>
+                  <span class="text-lg">🔥</span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-1.5">
+                  <span class="text-2xl sm:text-3xl font-extrabold text-amber-500">${stats.streakDays}</span>
+                  <span class="text-xs font-semibold text-slate-400">${stats.streakDays === 1 ? 'día' : 'días'}</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Constancia diaria activa</p>
               </div>
-              <div class="mt-2 flex items-baseline gap-1.5">
-                <span class="text-2xl sm:text-3xl font-extrabold text-amber-500">${stats.streakDays}</span>
-                <span class="text-xs font-semibold text-slate-400">${stats.streakDays === 1 ? 'día' : 'días'}</span>
-              </div>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Constancia diaria activa</p>
-            </div>
             </div>
           </section>
 
-          <!-- Práctica por Área Evaluada -->
           <section class="space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">Práctica por Área Evaluada</h2>
-                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Selecciona una prueba específica para entrenar con retroalimentación inmediata.</p>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Prioriza automáticamente las preguntas que aún no has resuelto en cada prueba.</p>
               </div>
-              
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               ${areaCardsHtml}
-              <!-- Tarjeta Especial Simulacro Completo -->
               <button onclick="startSimulacro(20)" class="group text-left p-5 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 dark:from-indigo-950 dark:to-slate-900 border border-slate-700 hover:border-emerald-400 shadow-sm hover:shadow-md transition-all flex flex-col justify-between text-white">
                 <div>
                   <div class="flex items-center justify-between mb-3">
@@ -1365,17 +1626,17 @@
       `;
     }
 
-    // ----------------------------------------------------------------------------
-    // 2. VISTA DE CUESTIONARIO / SIMULACRO (VISOR ADAPTATIVO SPLIT-VIEW)
-    // ----------------------------------------------------------------------------
     function renderQuizView() {
       const q = appState.questions[appState.currentIndex];
       const total = appState.questions.length;
       const userAnswer = appState.userAnswers[q.id];
       const isRevealed = appState.mode !== 'simulacro' && !!appState.revealed[q.id];
       const isFlagged = !!appState.flagged[q.id];
+      const history = getQuestionHistory();
+      const qRecord = history[q.id];
+      const eliminatedMap = appState.eliminatedOptions[q.id] || {};
+      const hasHighlights = !!appState.highlightedContextHtml[q.id];
 
-      // Barra de navegación rápida de preguntas (dots / números)
       const navPillsHtml = appState.questions.map((item, idx) => {
         const answered = !!appState.userAnswers[item.id];
         const flagged = !!appState.flagged[item.id];
@@ -1404,14 +1665,15 @@
         `;
       }).join('');
 
-      // Renderizado de opciones A, B, C, D
       const optionKeys = ['A', 'B', 'C', 'D'];
       const optionsHtml = optionKeys.map(key => {
         const isSelected = userAnswer === key;
         const isCorrectOption = q.respuesta_correcta === key;
+        const isEliminated = !!eliminatedMap[key] && !isRevealed;
 
         let cardClasses = 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-400 dark:hover:border-indigo-500';
         let badgeClasses = 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
+        let textClasses = 'text-slate-800 dark:text-slate-100';
 
         if (isRevealed) {
           if (isCorrectOption) {
@@ -1423,24 +1685,52 @@
           } else {
             cardClasses = 'border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 opacity-75';
           }
+        } else if (isEliminated) {
+          cardClasses = 'border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900/40 opacity-55';
+          badgeClasses = 'bg-slate-200 dark:bg-slate-800 text-slate-400 line-through';
+          textClasses = 'line-through text-slate-400 dark:text-slate-500';
         } else if (isSelected) {
           cardClasses = 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40 ring-1 ring-indigo-600';
           badgeClasses = 'bg-indigo-600 text-white';
         }
 
         return `
-          <button onclick="selectOption('${key}')" ${isRevealed ? 'disabled' : ''} class="w-full text-left p-4 rounded-2xl border transition-all flex items-start gap-3.5 ${cardClasses} ${isRevealed ? 'cursor-default' : 'cursor-pointer active:scale-[0.99]'}">
-            <span class="w-8 h-8 rounded-xl flex-shrink-0 flex items-center justify-center font-extrabold text-sm transition-colors ${badgeClasses}">
-              ${key}
-            </span>
-            <span class="text-sm sm:text-base text-slate-800 dark:text-slate-100 pt-1 leading-snug">
-              ${q.opciones[key]}
-            </span>
-          </button>
+          <div
+            role="button"
+            tabindex="0"
+            onclick="handleOptionClick('${key}')"
+            oncontextmenu="handleOptionContextMenu(event, '${key}')"
+            ontouchstart="handleOptionTouchStart('${key}')"
+            ontouchend="handleOptionTouchEnd()"
+            ontouchmove="handleOptionTouchEnd()"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleOptionClick('${key}');}"
+            class="group w-full text-left p-4 rounded-2xl border transition-all flex items-start justify-between gap-3 select-none ${cardClasses} ${isRevealed ? 'cursor-default' : 'cursor-pointer active:scale-[0.99]'}"
+          >
+            <div class="flex items-start gap-3.5 flex-1 min-w-0">
+              <span class="w-8 h-8 rounded-xl flex-shrink-0 flex items-center justify-center font-extrabold text-sm transition-colors ${badgeClasses}">
+                ${key}
+              </span>
+              <span class="text-sm sm:text-base pt-1 leading-snug ${textClasses}">
+                ${q.opciones[key]}
+              </span>
+            </div>
+
+            ${!isRevealed ? `
+              <button
+                type="button"
+                onclick="event.stopPropagation(); toggleEliminateOption('${key}');"
+                title="${isEliminated ? 'Restaurar opción' : 'Descartar / tachar opción (también con clic derecho)'}"
+                class="flex-shrink-0 mt-0.5 px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${isEliminated
+                  ? 'bg-amber-100 dark:bg-amber-950/70 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+                  : 'border-transparent text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100'}"
+              >
+                ${isEliminated ? 'Restaurar' : '✂️ Tachar'}
+              </button>
+            ` : ''}
+          </div>
         `;
       }).join('');
 
-      // Retroalimentación Pedagógica (solo cuando isRevealed es true)
       let feedbackHtml = '';
       if (isRevealed) {
         const isCorrect = userAnswer === q.respuesta_correcta;
@@ -1487,32 +1777,37 @@
         `;
       }
 
-      // Contexto (texto, tabla o SVG)
       const hasContext = q.contexto && (q.contexto.contenido || q.contexto.htmlExtra);
-      const contextInnerHtml = hasContext ? `
-        <div class="space-y-3">
-          ${q.contexto.titulo ? `<h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">${q.contexto.titulo}</h3>` : ''}
-          ${q.contexto.contenido ? `<p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">${q.contexto.contenido}</p>` : ''}
-          ${q.contexto.htmlExtra ? `<div>${q.contexto.htmlExtra}</div>` : ''}
-        </div>
+      const defaultContextHtml = hasContext ? `
+        ${q.contexto.titulo ? `<h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">${q.contexto.titulo}</h3>` : ''}
+        ${q.contexto.contenido ? `<p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">${q.contexto.contenido}</p>` : ''}
+        ${q.contexto.htmlExtra ? `<div>${q.contexto.htmlExtra}</div>` : ''}
       ` : '';
+
+      const renderedContextHtml = appState.highlightedContextHtml[q.id] || defaultContextHtml;
+
+      const statusBadgeHtml = !qRecord
+        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300">Nueva</span>`
+        : qRecord.mastered
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Repaso</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300">Por reforzar</span>`;
 
       return `
         <div class="space-y-4">
-          <!-- Barra Superior de Sesión -->
           <div class="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
               <button onclick="confirmExitQuiz()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1">
                 ← Salir
               </button>
               <div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
                     ${q.area}
                   </span>
                   <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Pregunta ${appState.currentIndex + 1} de ${total}
                   </span>
+                  ${appState.mode === 'practice' ? statusBadgeHtml : ''}
                 </div>
               </div>
             </div>
@@ -1534,12 +1829,10 @@
             </div>
           </div>
 
-          <!-- Navegador Horizontal de Preguntas -->
           <div class="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scroll">
             ${navPillsHtml}
           </div>
 
-          <!-- Visor Adaptativo de Contexto en MÓVIL (Panel colapsable sticky) -->
           ${hasContext ? `
             <div class="lg:hidden sticky top-16 z-20 bg-indigo-50/95 dark:bg-slate-900/95 backdrop-blur-md border border-indigo-200 dark:border-indigo-800/70 rounded-2xl shadow-md overflow-hidden">
               <button onclick="toggleMobileContext()" class="w-full px-4 py-3 flex items-center justify-between text-left">
@@ -1552,31 +1845,40 @@
                 </span>
               </button>
               ${appState.mobileContextOpen ? `
-                <div class="px-4 pb-4 max-h-64 overflow-y-auto custom-scroll border-t border-indigo-100 dark:border-slate-800 pt-3">
-                  ${contextInnerHtml}
+                <div onclick="handleHighlightZoneClick(event)" class="icfes-highlightable-zone px-4 pb-4 max-h-64 overflow-y-auto custom-scroll border-t border-indigo-100 dark:border-slate-800 pt-3 space-y-3">
+                  ${renderedContextHtml}
                 </div>
               ` : ''}
             </div>
           ` : ''}
 
-          <!-- Contenedor Principal Split-View en Escritorio -->
           <div class="grid grid-cols-1 ${hasContext ? 'lg:grid-cols-12' : ''} gap-6 items-start">
-            <!-- Panel Izquierdo: Contexto (Escritorio siempre visible, Móvil visible también arriba del enunciado para lectura natural) -->
             ${hasContext ? `
               <div class="lg:col-span-6 bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm lg:sticky lg:top-20 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto custom-scroll">
-                <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Contexto de Referencia</span>
-                  <span class="text-[11px] font-medium text-slate-400">Dificultad: ${q.dificultad}</span>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+                  <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Contexto de Referencia</span>
+                    <span class="text-[11px] text-slate-400 hidden sm:inline">• Selecciona texto para resaltar 🖍️</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    ${hasHighlights ? `
+                      <button onclick="clearQuestionHighlights('${q.id}')" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 hover:bg-amber-200 transition-colors">
+                        🧹 Limpiar resaltados
+                      </button>
+                    ` : ''}
+                    <span class="text-[11px] font-medium text-slate-400">Dificultad: ${q.dificultad}</span>
+                  </div>
                 </div>
-                ${contextInnerHtml}
+                <div onclick="handleHighlightZoneClick(event)" class="icfes-highlightable-zone space-y-3 selection:bg-amber-200 selection:text-slate-900">
+                  ${renderedContextHtml}
+                </div>
               </div>
             ` : ''}
 
-            <!-- Panel Derecho: Pregunta, Opciones y Retroalimentación -->
             <div class="${hasContext ? 'lg:col-span-6' : 'max-w-3xl mx-auto w-full'} bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
                 <span>ID: ${q.id}</span>
-                <span>Dificultad: <strong class="text-slate-600 dark:text-slate-300">${q.dificultad}</strong></span>
+                <span class="text-[11px] text-slate-400">Clic derecho / mantener pulsado para tachar opción</span>
               </div>
 
               <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug mb-5">
@@ -1589,7 +1891,6 @@
 
               ${feedbackHtml}
 
-              <!-- Controles Inferiores de Navegación -->
               <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
                 <button onclick="prevQuestion()" ${appState.currentIndex === 0 ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
                   ← Anterior
@@ -1617,9 +1918,6 @@
       `;
     }
 
-    // ----------------------------------------------------------------------------
-    // 3. VISTA DE RESULTADOS DE SIMULACRO
-    // ----------------------------------------------------------------------------
     function renderResultsView() {
       const summary = appState.lastResultSummary;
       if (!summary) return renderDashboardView();
@@ -1642,7 +1940,6 @@
         `;
       }).join('');
 
-      // Revisión detallada de cada pregunta del simulacro
       const reviewItemsHtml = summary.questions.map((q, idx) => {
         const chosen = summary.userAnswers[q.id];
         const isCorrect = chosen === q.respuesta_correcta;
@@ -1700,11 +1997,6 @@
       `;
     }
 
-    /**
-     * ============================================================================
-     * INTERACCIONES DENTRO DEL CUESTIONARIO
-     * ============================================================================
-     */
     function selectOption(optionKey) {
       const q = appState.questions[appState.currentIndex];
       if (appState.mode !== 'simulacro' && appState.revealed[q.id]) return;
@@ -1727,11 +2019,13 @@
 
     function toggleMobileContext() {
       appState.mobileContextOpen = !appState.mobileContextOpen;
+      hideFloatingHighlightBar();
       renderApp();
     }
 
     function goToQuestion(index) {
       if (index >= 0 && index < appState.questions.length) {
+        hideFloatingHighlightBar();
         appState.currentIndex = index;
         renderApp();
       }
@@ -1769,6 +2063,7 @@
 
     function finishSimulacro(byTimeout = false) {
       stopTimer();
+      hideFloatingHighlightBar();
       let correctCount = 0;
       const byArea = {};
       AREAS_INFO.forEach(a => { byArea[a.name] = { total: 0, correct: 0 }; });
@@ -1781,7 +2076,6 @@
           if (isCorrect) byArea[q.area].correct += 1;
         }
         if (isCorrect) correctCount += 1;
-        // Registrar cada respuesta en estadísticas y cuaderno de errores
         recordQuestionAttempt(q, isCorrect);
       });
 
@@ -1804,7 +2098,13 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // Inicialización al cargar la página
+    document.addEventListener('mouseup', () => setTimeout(handleTextSelectionCheck, 15));
+    document.addEventListener('touchend', () => setTimeout(handleTextSelectionCheck, 60));
+    document.addEventListener('selectionchange', () => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) hideFloatingHighlightBar();
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
       initTheme();
       renderApp();

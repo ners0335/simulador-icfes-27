@@ -1,0 +1,106 @@
+{
+  "version": "4.0",
+  "descripcion": "Base de frases motivacionales aleatorias para las insignias de SaberPro 11 V4. Puedes agregar más objetos al arreglo 'frases'.",
+  "frases": [
+    {
+      "id": 1,
+      "texto": "Tu disciplina de hoy es el puntaje que abrirá las puertas de tu universidad mañana.",
+      "autor": "Equipo Académico"
+    },
+    {
+      "id": 2,
+      "texto": "Cada pregunta resuelta te acerca un paso más a la beca y carrera de tus sueños.",
+      "autor": "Saber 11°"
+    },
+    {
+      "id": 3,
+      "texto": "El éxito en el ICFES no es suerte: es constancia, estrategia y confianza en lo que sabes.",
+      "autor": "Mentoría Académica"
+    },
+    {
+      "id": 4,
+      "texto": "Aprender de cada error hoy garantiza un acierto seguro el día de la prueba real.",
+      "autor": "Cuaderno de Mejora"
+    },
+    {
+      "id": 5,
+      "texto": "Tienes el talento y la preparación para superar cualquier reto académico. ¡Sigue firme!",
+      "autor": "Saber 11°"
+    },
+    {
+      "id": 6,
+      "texto": "La lectura atenta y la calma son tus mejores superpoderes frente al cuadernillo.",
+      "autor": "Estrategia Saber"
+    },
+    {
+      "id": 7,
+      "texto": "No te detengas cuando estés cansado; detente cuando hayas alcanzado tu meta.",
+      "autor": "Inspiración Estudiantil"
+    },
+    {
+      "id": 8,
+      "texto": "Tu esfuerzo silencioso de hoy se convertirá en tu mayor orgullo cuando veas tus resultados.",
+      "autor": "Saber 11°"
+    },
+    {
+      "id": 9,
+      "texto": "Dominar el tiempo y mantener la mente clara te pone por delante del promedio nacional.",
+      "autor": "Alto Rendimiento"
+    },
+    {
+      "id": 10,
+      "texto": "Cree en tu proceso: cada simulacro fortalece tu agilidad mental y tu seguridad.",
+      "autor": "Mentoría Académica"
+    },
+    {
+      "id": 11,
+      "texto": "Los grandes puntajes se construyen pregunta a pregunta, día tras día, sin rendirse.",
+      "autor": "Saber 11°"
+    },
+    {
+      "id": 12,
+      "texto": "Hoy entrenas tu mente; mañana conquistas tu futuro profesional.",
+      "autor": "Proyección Universitaria"
+    },
+    {
+      "id": 13,
+      "texto": "La diferencia entre un buen resultado y uno extraordinario está en no abandonar la práctica.",
+      "autor": "Alto Rendimiento"
+    },
+    {
+      "id": 14,
+      "texto": "Cada minuto invertido en tu preparación es una inversión directa en tus sueños.",
+      "autor": "Saber 11°"
+    },
+    {
+      "id": 15,
+      "texto": "Confía en todo lo que has estudiado: estás más preparado de lo que imaginas.",
+      "autor": "Inspiración Estudiantil"
+    },
+    {
+      "id": 16,
+      "texto": "Analiza, descarta con criterio y elige con seguridad. ¡Vas por excelente camino!",
+      "autor": "Estrategia Saber"
+    },
+    {
+      "id": 17,
+      "texto": "Tu futuro empieza con la determinación que demuestras en cada simulacro.",
+      "autor": "Proyección Universitaria"
+    },
+    {
+      "id": 18,
+      "texto": "La constancia vence lo que la dicha no alcanza. ¡Sigue sumando puntos!",
+      "autor": "Saber 11°"
+    },
+    {
+      "id": 19,
+      "texto": "Estás construyendo una mentalidad ganadora capaz de brillar en cualquier prueba.",
+      "autor": "Alto Rendimiento"
+    },
+    {
+      "id": 20,
+      "texto": "¡Excelente trabajo! Mantén este ritmo y llegarás al examen con total confianza.",
+      "autor": "Equipo Académico"
+    }
+  ]
+}

@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="es" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SaberPro 11 - Simulador ICFES</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Barra Flotante Contextual para Resaltar Texto en Amarillo -->
+  <div id="highlight-floating-bar" class="fixed z-50 hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white shadow-xl border border-slate-700 text-xs font-bold">
+    <button type="button" onmousedown="event.preventDefault(); applyYellowHighlight();" ontouchstart="event.preventDefault(); applyYellowHighlight();" class="flex items-center gap-1.5 text-amber-300 hover:text-amber-200">
+      <span>🖍️</span>
+      <span>Resaltar en amarillo</span>
+    </button>
+  </div>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom scrollbar for context panels */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    .dark .custom-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(100, 116, 139, 0.5);
+    }
+    .icfes-highlight {
+      background-color: #fef08a;
+      color: #1e293b;
+      padding: 0.05rem 0.2rem;
+      border-radius: 0.25rem;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+    .dark .icfes-highlight {
+      background-color: rgba(250, 204, 21, 0.32);
+      color: #fef9c3;
+    }
+    .icfes-highlight:hover {
+      background-color: #fde047;
+    }
+    .dark .icfes-highlight:hover {
+      background-color: rgba(250, 204, 21, 0.48);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- Barra de Navegación Superior -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+      <!-- Logo / Inicio -->
+      <button onclick="navigateTo('dashboard')" class="flex items-center gap-2.5 text-left focus:outline-none group">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-emerald-500 flex items-center justify-center text-white font-extrabold text-lg shadow-sm group-hover:scale-105 transition-transform">
+          S11
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+            SaberPro <span class="text-indigo-600 dark:text-indigo-400">11</span>
+          </h1>
+          <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400 hidden sm:block">
+            Simulador Oficial Modelo MBE
+          </p>
+        </div>
+      </button>
+
+      <!-- Acciones Rápidas Header -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Indicador Banco Actual -->
+        <span id="header-bank-badge" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800/60">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="bank-count-label">120 preguntas calibradas</span>
+        </span>
+
+        <!-- Toggle Tema Claro / Oscuro -->
+        <button onclick="toggleTheme()" id="theme-toggle-btn" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" aria-label="Cambiar tema">
+          <!-- Icono Sol (visible en dark) -->
+          <svg id="icon-sun" class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Icono Luna (visible en light) -->
+          <svg id="icon-moon" class="w-5 h-5 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor Principal Dinámico -->
+  <main id="app-container" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- Las vistas se renderizan aquí dinámicamente -->
+  </main>
+
+  <!-- Notificación Toast Flotante -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modal Confirmación Personalizado (Reemplaza confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <h3 id="confirm-title" class="text-lg font-bold text-slate-900 dark:text-white">Confirmar acción</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 dark:text-slate-300">¿Estás seguro de continuar?</p>
+      <div class="flex justify-end gap-3 pt-2">
+        <button id="confirm-cancel-btn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700">
+          Cancelar
+        </button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * BANCO BASE CALIBRADO TIPO ICFES SABER 11 (20 PREGUNTAS RIGUROSAS)
+     * 4 preguntas por área: Lectura Crítica, Matemáticas, Sociales y Ciudadanas,
+     * Ciencias Naturales e Inglés. Incluye SVG vectoriales y tablas reales.
+     * ============================================================================
+     */
+    const BASE_QUESTIONS = [
+      // ==================== 1. LECTURA CRÍTICA (4) ====================
+      {
+        id: "LC-001",
+        area: "Lectura Crítica",
+        competencia: "Comprender cómo se articulan las partes de un texto para darle un sentido global",
+        dificultad: "Media",
+        contexto: {
+          tipo: "texto",
+          titulo: "La tiranía de la inmediatez digital",
+          contenido: "En la era de la hiperconectividad, confundimos con frecuencia la velocidad de acceso a la información con la profundidad del conocimiento. Mientras los algoritmos premian la reacción impulsiva y el titular estridente, la lectura pausada —esa que exige detenerse, releer y contrastar— se percibe casi como un acto de resistencia. No obstante, renunciar a la lentitud cognitiva implica aceptar una comprensión fragmentada del mundo, donde los datos abundan pero el sentido escasea."
+        },
+        pregunta: "En el texto anterior, la expresión «un acto de resistencia» se utiliza para señalar que la lectura pausada",
+        opciones: {
+          A: "es una práctica obsoleta que debe reemplazarse por herramientas digitales rápidas.",
+          B: "contrasta con la lógica dominante de consumo superficial e inmediato de información.",
+          C: "prohíbe el uso de algoritmos en la búsqueda de datos científicos y académicos.",
+          D: "garantiza por sí sola que toda información disponible en internet sea verídica."
+        },
+        respuesta_correcta: "B",
+        explicacion: "El autor opone la velocidad impulsiva premiada por los algoritmos frente a la lectura pausada. Llamarla «acto de resistencia» resalta que va en contravía de la tendencia dominante de consumo inmediato y superficial.",
+        analisis_distractores: {
+          A: "Falso: el autor defiende la lectura pausada y advierte sobre el peligro de abandonarla.",
+          C: "Falso: el texto no habla de prohibir algoritmos, sino de cómo condicionan nuestros hábitos.",
+          D: "Falso: leer despacio ayuda a contrastar, pero no convierte automáticamente en verídico todo contenido."
+        }
+      },
+      {
+        id: "LC-002",
+        area: "Lectura Crítica",
+        competencia: "Reflexionar a partir de un texto y evaluar su contenido",
+        dificultad: "Alta",
+        contexto: {
+          tipo: "texto",
+          titulo: "Fragmento de 'El túnel' — Ernesto Sabato",
+          contenido: "Bastará decir que soy Juan Pablo Castel, el pintor que mató a María Iribarne; supongo que el proceso está en el recuerdo de todos y que no se necesitan mayores explicaciones sobre mi persona. Aunque ni el diablo sabe qué es lo que ha de recordar la gente, ni por qué. En realidad, siempre he pensado que no hay memoria colectiva, lo que quizá sea una forma de defensa de la especie humana. La frase «todo tiempo pasado fue mejor» no indica que antes sucedieran menos cosas malas, sino que —felizmente— la gente las echa en el olvido."
+        },
+        pregunta: "De acuerdo con el razonamiento del narrador, el dicho popular «todo tiempo pasado fue mejor» surge como consecuencia de",
+        opciones: {
+          A: "la superioridad moral de las generaciones antiguas frente a las actuales.",
+          B: "un mecanismo selectivo del olvido que atenúa los recuerdos dolorosos del pasado.",
+          C: "la imposibilidad jurídica de recordar los procesos penales más famosos.",
+          D: "una demostración histórica de que en el pasado ocurrían menos tragedias."
+        },
+        respuesta_correcta: "B",
+        explicacion: "Castel afirma explícitamente que la frase no prueba que antes ocurrieran menos hechos negativos, sino que las personas tienden a olvidar lo malo como defensa.",
+        analisis_distractores: {
+          A: "No se menciona ninguna comparación moral entre generaciones.",
+          C: "El proceso penal es solo el punto de partida autobiográfico del narrador, no la causa del refrán.",
+          D: "Contradice directamente el texto («no indica que antes sucedieran menos cosas malas»)."
+        }
+      },
+      {
+        id: "LC-003",
+        area: "Lectura Crítica",
+        competencia: "Identificar y entender los contenidos locales que conforman un texto",
+        dificultad: "Baja",
+        contexto: {
+          tipo: "mixto",
+          titulo: "Infografía: Huella Hídrica de Alimentos Comunes",
+          contenido: "Litros de agua requeridos en promedio para producir 1 kilogramo de cada alimento (incluyendo riego, procesamiento y transporte):",
+          htmlExtra: `
+            <div class="mt-3 overflow-x-auto">
+              <table class="w-full text-xs text-left border-collapse rounded-lg overflow-hidden">
+                <thead class="bg-indigo-600 text-white">
+                  <tr>
+                    <th class="p-2.5">Alimento (1 kg)</th>
+                    <th class="p-2.5">Consumo Hídrico (Litros)</th>
+                    <th class="p-2.5">Categoría</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-slate-800">
+                  <tr><td class="p-2.5 font-medium">Carne de res</td><td class="p-2.5 font-bold text-rose-600 dark:text-rose-400">15.400 L</td><td class="p-2.5">Pecuario</td></tr>
+                  <tr><td class="p-2.5 font-medium">Queso curado</td><td class="p-2.5 font-bold">5.060 L</td><td class="p-2.5">Lácteo</td></tr>
+                  <tr><td class="p-2.5 font-medium">Arroz blanco</td><td class="p-2.5 font-bold">2.500 L</td><td class="p-2.5">Cereal</td></tr>
+                  <tr><td class="p-2.5 font-medium">Manzanas</td><td class="p-2.5 font-bold text-emerald-600 dark:text-emerald-400">820 L</td><td class="p-2.5">Fruta</td></tr>
+                </tbody>
+              </table>
+            </div>`
+        },
+        pregunta: "Según los datos de la tabla, producir 1 kilogramo de carne de res requiere aproximadamente",
+        opciones: {
+          A: "el triple de agua que producir 1 kilogramo de queso curado.",
+          B: "menos agua que producir 6 kilogramos de arroz blanco.",
+          C: "más de dieciocho veces el agua necesaria para 1 kilogramo de manzanas.",
+          D: "la misma cantidad de agua que la suma de los otros tres alimentos."
+        },
+        respuesta_correcta: "C",
+        explicacion: "15.400 L / 820 L = 18,78 veces, lo que confirma que supera las dieciocho veces el consumo hídrico de 1 kg de manzanas.",
+        analisis_distractores: {
+          A: "El triple de 5.060 L es 15.180 L (muy cercano, pero 15.400 L lo supera; además, 18 veces es exacto respecto a 820 L × 18 = 14.760 L < 15.400 L).",
+          B: "6 kg de arroz son 6 × 2.500 = 15.000 L, lo cual es menor que 15.400 L.",
+          D: "La suma de los otros tres es 5.060 + 2.500 + 820 = 8.380 L, mucho menor que 15.400 L."
+        }
+      },
+      {
+        id: "LC-004",
+        area: "Lectura Crítica",
+        competencia: "Comprender cómo se articulan las partes de un texto para darle un sentido global",
+        dificultad: "Media",
+        contexto: {
+          tipo: "texto",
+          titulo: "Sobre la libertad de expresión",
+          contenido: "Defender la libertad de expresión únicamente cuando coincide con nuestras propias convicciones no es defender un principio democrático, sino un privilegio personal. La verdadera prueba de una sociedad abierta ocurre cuando tolera la circulación de ideas que considera incómodas o erróneas, siempre que estas no inciten a la violencia ni vulneren derechos fundamentales de terceros."
+        },
+        pregunta: "¿Cuál de los siguientes enunciados sintetiza mejor la tesis central del fragmento?",
+        opciones: {
+          A: "Toda opinión debe permitirse sin ningún tipo de límite legal o ético.",
+          B: "La libertad de expresión exige tolerar posturas discrepantes dentro del respeto a los derechos ajenos.",
+          C: "Las sociedades abiertas prohíben cualquier discurso que resulte incómodo para la mayoría.",
+          D: "Los principios democráticos dependen exclusivamente de las convicciones individuales."
+        },
+        respuesta_correcta: "B",
+        explicacion: "El texto plantea que la libertad de expresión implica aceptar ideas distintas o incómodas, estableciendo como frontera la no incitación a la violencia y el respeto a derechos fundamentales.",
+        analisis_distractores: {
+          A: "Ignora el límite explícito planteado al final («siempre que estas no inciten a la violencia...»).",
+          C: "Afirma lo contrario: una sociedad abierta tolera ideas incómodas.",
+          D: "El texto critica reducir la libertad de expresión a las convicciones propias."
+        }
+      },
+
+      // ==================== 2. MATEMÁTICAS (4) ====================
+      {
+        id: "MAT-001",
+        area: "Matemáticas",
+        competencia: "Interpretación y representación",
+        dificultad: "Media",
+        contexto: {
+          tipo: "svg",
+          titulo: "Consumo Energético Semestral de una Vivienda (kWh)",
+          contenido: "La siguiente gráfica registra el consumo mensual de energía eléctrica (en kilovatios-hora) de una familia durante el primer semestre del año:",
+          htmlExtra: `
+            <div class="mt-3 bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+              <svg viewBox="0 0 420 210" class="w-full h-auto max-h-56">
+                <!-- Grid lines -->
+                <line x1="50" y1="30" x2="395" y2="30" stroke="#94a3b8" stroke-dasharray="3,3" stroke-width="0.8"/>
+                <line x1="50" y1="70" x2="395" y2="70" stroke="#94a3b8" stroke-dasharray="3,3" stroke-width="0.8"/>
+                <line x1="50" y1="110" x2="395" y2="110" stroke="#94a3b8" stroke-dasharray="3,3" stroke-width="0.8"/>
+                <line x1="50" y1="150" x2="395" y2="150" stroke="#94a3b8" stroke-dasharray="3,3" stroke-width="0.8"/>
+                <!-- Axes -->
+                <line x1="50" y1="20" x2="50" y2="175" stroke="#64748b" stroke-width="1.5"/>
+                <line x1="50" y1="175" x2="395" y2="175" stroke="#64748b" stroke-width="1.5"/>
+                <!-- Y Labels -->
+                <text x="42" y="34" text-anchor="end" font-size="10" fill="#64748b">200</text>
+                <text x="42" y="74" text-anchor="end" font-size="10" fill="#64748b">160</text>
+                <text x="42" y="114" text-anchor="end" font-size="10" fill="#64748b">120</text>
+                <text x="42" y="154" text-anchor="end" font-size="10" fill="#64748b">80</text>
+                <!-- Line Path: Ene(140)->y=90, Feb(150)->y=80, Mar(120)->y=110, Abr(168)->y=62, May(180)->y=50, Jun(160)->y=70 -->
+                <polyline fill="none" stroke="#4f46e5" stroke-width="3" points="80,90 138,80 196,110 254,62 312,50 370,70"/>
+                <!-- Data Points & Labels -->
+                <circle cx="80" cy="90" r="4.5" fill="#4f46e5"/><text x="80" y="81" text-anchor="middle" font-size="10" font-weight="bold" fill="#4f46e5">140</text>
+                <circle cx="138" cy="80" r="4.5" fill="#4f46e5"/><text x="138" y="71" text-anchor="middle" font-size="10" font-weight="bold" fill="#4f46e5">150</text>
+                <circle cx="196" cy="110" r="4.5" fill="#10b981"/><text x="196" y="125" text-anchor="middle" font-size="10" font-weight="bold" fill="#10b981">120</text>
+                <circle cx="254" cy="62" r="4.5" fill="#10b981"/><text x="254" y="53" text-anchor="middle" font-size="10" font-weight="bold" fill="#10b981">168</text>
+                <circle cx="312" cy="50" r="4.5" fill="#4f46e5"/><text x="312" y="41" text-anchor="middle" font-size="10" font-weight="bold" fill="#4f46e5">180</text>
+                <circle cx="370" cy="70" r="4.5" fill="#4f46e5"/><text x="370" y="61" text-anchor="middle" font-size="10" font-weight="bold" fill="#4f46e5">160</text>
+                <!-- X Labels -->
+                <text x="80" y="192" text-anchor="middle" font-size="10" fill="#64748b">Ene</text>
+                <text x="138" y="192" text-anchor="middle" font-size="10" fill="#64748b">Feb</text>
+                <text x="196" y="192" text-anchor="middle" font-size="10" fill="#64748b">Mar</text>
+                <text x="254" y="192" text-anchor="middle" font-size="10" fill="#64748b">Abr</text>
+                <text x="312" y="192" text-anchor="middle" font-size="10" fill="#64748b">May</text>
+                <text x="370" y="192" text-anchor="middle" font-size="10" fill="#64748b">Jun</text>
+              </svg>
+            </div>`
+        },
+        pregunta: "¿Entre qué par de meses consecutivos se presentó el mayor incremento porcentual en el consumo de energía?",
+        opciones: {
+          A: "Enero y Febrero",
+          B: "Marzo y Abril",
+          C: "Abril y Mayo",
+          D: "Mayo y Junio"
+        },
+        respuesta_correcta: "B",
+        explicacion: "Entre Marzo (120 kWh) y Abril (168 kWh) el aumento fue de 48 kWh. Porcentualmente: (48 / 120) × 100% = 40%, el mayor incremento de todo el semestre.",
+        analisis_distractores: {
+          A: "De 140 a 150 kWh el incremento fue de 10 kWh, equivalente apenas al 7,14%.",
+          C: "Aunque Mayo tiene el pico más alto (180 kWh), el aumento desde Abril (168 kWh) fue de 12 kWh (7,14%).",
+          D: "Entre Mayo (180) y Junio (160) hubo una disminución, no un incremento."
+        }
+      },
+      {
+        id: "MAT-002",
+        area: "Matemáticas",
+        competencia: "Formulación y ejecución",
+        dificultad: "Media",
+        contexto: {
+          tipo: "svg",
+          titulo: "Diseño de Jardín Rectangular con Zona Circular",
+          contenido: "Un arquitecto diseña un parque rectangular de 20 m de largo por 10 m de ancho. En su interior construirá una fuente circular de radio r = 3 m y sembrará césped en el área restante (región sombreada).",
+          htmlExtra: `
+            <div class="mt-3 bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 flex justify-center">
+              <svg viewBox="0 0 320 170" class="w-full max-w-xs h-auto">
+                <rect x="40" y="20" width="240" height="120" rx="4" fill="#d1fae5" stroke="#059669" stroke-width="2"/>
+                <circle cx="160" cy="80" r="36" fill="#e0e7ff" stroke="#4f46e5" stroke-width="2"/>
+                <line x1="160" y1="80" x2="196" y2="80" stroke="#4f46e5" stroke-width="1.5" stroke-dasharray="3,2"/>
+                <text x="178" y="75" text-anchor="middle" font-size="10" font-weight="bold" fill="#312e81">r = 3m</text>
+                <text x="160" y="156" text-anchor="middle" font-size="11" font-weight="bold" fill="#065f46">20 m</text>
+                <text x="22" y="84" text-anchor="middle" font-size="11" font-weight="bold" fill="#065f46" transform="rotate(-90 22,84)">10 m</text>
+              </svg>
+            </div>`
+        },
+        pregunta: "¿Cuál expresión representa correctamente el área (en m²) destinada exclusivamente para sembrar césped?",
+        opciones: {
+          A: "200 - 6π",
+          B: "200 - 9π",
+          C: "60 - 9π",
+          D: "200 + 9π"
+        },
+        respuesta_correcta: "B",
+        explicacion: "El área del rectángulo es base × altura = 20 m × 10 m = 200 m². El área de la fuente circular es π × r² = π × 3² = 9π m². Restando ambas áreas se obtiene 200 - 9π.",
+        analisis_distractores: {
+          A: "Confunde el área del círculo (πr²) con su perímetro (2πr = 6π).",
+          C: "Calcula el perímetro del rectángulo (20+20+10+10 = 60) en lugar de su área.",
+          D: "Suma el área de la fuente en vez de restarla."
+        }
+      },
+      {
+        id: "MAT-003",
+        area: "Matemáticas",
+        competencia: "Argumentación",
+        dificultad: "Alta",
+        contexto: {
+          tipo: "tabla",
+          titulo: "Resultados de Ventas Semanales por Vendedor",
+          contenido: "En una tienda tecnológica se registraron las ventas (en millones de pesos) de dos asesores durante 5 días:",
+          htmlExtra: `
+            <div class="mt-3 overflow-x-auto">
+              <table class="w-full text-xs text-center border-collapse rounded-lg overflow-hidden">
+                <thead class="bg-slate-800 text-white">
+                  <tr>
+                    <th class="p-2">Asesor</th>
+                    <th class="p-2">Lun</th>
+                    <th class="p-2">Mar</th>
+                    <th class="p-2">Mié</th>
+                    <th class="p-2">Jue</th>
+                    <th class="p-2">Vie</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-slate-800">
+                  <tr><td class="p-2 font-bold text-indigo-600 dark:text-indigo-400">Camila</td><td class="p-2">4</td><td class="p-2">5</td><td class="p-2">4</td><td class="p-2">5</td><td class="p-2">4</td></tr>
+                  <tr><td class="p-2 font-bold text-emerald-600 dark:text-emerald-400">Mateo</td><td class="p-2">1</td><td class="p-2">2</td><td class="p-2">2</td><td class="p-2">3</td><td class="p-2">14</td></tr>
+                </tbody>
+              </table>
+            </div>`
+        },
+        pregunta: "Un gerente afirma: «Mateo tuvo un desempeño más constante y superior al de Camila porque su mediana es mayor». La afirmación del gerente es",
+        opciones: {
+          A: "correcta, porque el promedio de Mateo supera al de Camila por más de 2 millones.",
+          B: "incorrecta, porque la mediana de Camila es 4 y la de Mateo es 2, además los datos de Camila tienen menor dispersión.",
+          C: "correcta, porque el valor máximo de Mateo (14) compensa los días de bajas ventas.",
+          D: "incorrecta, porque ambos asesores tienen exactamente la misma mediana y el mismo rango."
+        },
+        respuesta_correcta: "B",
+        explicacion: "Ordenando los datos: Camila (4, 4, 4, 5, 5) tiene mediana = 4 y rango = 1. Mateo (1, 2, 2, 3, 14) tiene mediana = 2 y rango = 13. Por tanto, Camila es más constante y tiene mayor mediana.",
+        analisis_distractores: {
+          A: "Falso: ambos suman 22 millones en total, por lo que su promedio es idéntico (4,4 millones).",
+          C: "Un valor atípico alto (14) no indica constancia; al contrario, aumenta la dispersión.",
+          D: "Falso: sus medianas (4 vs. 2) y rangos (1 vs. 13) son distintos."
+        }
+      },
+      {
+        id: "MAT-004",
+        area: "Matemáticas",
+        competencia: "Formulación y ejecución",
+        dificultad: "Baja",
+        contexto: {
+          tipo: "texto",
+          titulo: "Probabilidad en Urna de Balotas",
+          contenido: "En una bolsa opaca hay 5 balotas azules, 3 balotas rojas y 2 balotas verdes, todas del mismo tamaño y peso. Se extrae una balota al azar sin mirar."
+        },
+        pregunta: "¿Cuál es la probabilidad de que la balota extraída NO sea de color rojo?",
+        opciones: {
+          A: "3/10",
+          B: "5/10",
+          C: "7/10",
+          D: "2/7"
+        },
+        respuesta_correcta: "C",
+        explicacion: "El total de balotas es 5 + 3 + 2 = 10. Las balotas que NO son rojas son las azules y verdes: 5 + 2 = 7. La probabilidad es 7/10 (70%).",
+        analisis_distractores: {
+          A: "Corresponde a la probabilidad de que SÍ sea roja (3/10).",
+          B: "Considera únicamente las balotas azules (5/10).",
+          D: "Calcula una razón errónea entre verdes y no rojas."
+        }
+      },
+
+      // ==================== 3. SOCIALES Y CIUDADANAS (4) ====================
+      {
+        id: "SOC-001",
+        area: "Sociales y Ciudadanas",
+        competencia: "Pensamiento social",
+        dificultad: "Media",
+        contexto: {
+          tipo: "texto",
+          titulo: "Mecanismos Constitucionales en Colombia (Constitución de 1991)",
+          contenido: "En un municipio ribereño, una empresa química comienza a verter residuos industriales directamente en el río del cual se abastece el acueducto veredal, generando enfermedades dermatológicas en decenas de habitantes y mortandad de peces. La comunidad busca detener de inmediato la contaminación y proteger el entorno ambiental colectivo."
+        },
+        pregunta: "De acuerdo con la Constitución Política de Colombia de 1991, ¿cuál es el mecanismo judicial más idóneo para proteger el derecho colectivo a un ambiente sano?",
+        opciones: {
+          A: "La Acción Popular",
+          B: "El Habeas Corpus",
+          C: "El Referendo Derogatorio",
+          D: "La Moción de Censura"
+        },
+        respuesta_correcta: "A",
+        explicacion: "El artículo 88 de la Constitución establece las Acciones Populares como el mecanismo para la protección de los derechos e intereses colectivos relacionados con el ambiente sano, la salubridad pública y el espacio público.",
+        analisis_distractores: {
+          B: "El Habeas Corpus protege el derecho fundamental a la libertad individual ante capturas ilegales.",
+          C: "El referendo es un mecanismo de participación ciudadana para aprobar o derogar normas, no una acción judicial ambiental.",
+          D: "La moción de censura es un instrumento de control político del Congreso hacia ministros."
+        }
+      },
+      {
+        id: "SOC-002",
+        area: "Sociales y Ciudadanas",
+        competencia: "Interpretación y análisis de perspectivas",
+        dificultad: "Media",
+        contexto: {
+          tipo: "texto",
+          titulo: "Debate sobre Peatonalización del Centro Histórico",
+          contenido: "La alcaldía de una ciudad propone peatonalizar diez calles del centro histórico para reducir emisiones contaminantes y fomentar el turismo cultural. Un gremio de comerciantes de repuestos automotrices ubicados en la zona rechaza la medida argumentando que sus clientes necesitan estacionar frente a los locales para cargar mercancía pesada. Por su parte, colectivos ambientales y dueños de cafés respaldan la iniciativa."
+        },
+        pregunta: "¿Cuál es el origen principal del conflicto entre los actores mencionados?",
+        opciones: {
+          A: "El desconocimiento de las normas de tránsito por parte de los turistas.",
+          B: "La tensión entre la sostenibilidad ambiental/turística y las condiciones logísticas de un sector comercial específico.",
+          C: "El interés de la alcaldía por cerrar definitivamente todos los establecimientos comerciales del centro.",
+          D: "La falta de recursos económicos para pavimentar las vías del centro histórico."
+        },
+        respuesta_correcta: "B",
+        explicacion: "El conflicto surge de intereses legítimos pero contrapuestos sobre el uso del espacio público: beneficios ambientales y turísticos frente a necesidades operativas de carga/descarga de los comerciantes de repuestos.",
+        analisis_distractores: {
+          A: "El texto no menciona infracciones de tránsito cometidas por turistas.",
+          C: "La alcaldía busca peatonalizar las calles, no cerrar los comercios.",
+          D: "No se discuten problemas de presupuesto de pavimentación."
+        }
+      },
+      {
+        id: "SOC-003",
+        area: "Sociales y Ciudadanas",
+        competencia: "Pensamiento reflexivo y sistémico",
+        dificultad: "Alta",
+        contexto: {
+          tipo: "texto",
+          titulo: "El Frente Nacional en Colombia (1958 - 1974)",
+          contenido: "Tras años de intensa violencia bipartidista entre liberales y conservadores, los dirigentes de ambos partidos acordaron alternarse la Presidencia de la República durante cuatro periodos consecutivos (16 años) y repartirse por mitad los cargos públicos y corporaciones legislativas."
+        },
+        pregunta: "Una consecuencia política no deseada de este acuerdo fue",
+        opciones: {
+          A: "la desaparición inmediata de todos los movimientos guerrilleros y protestas sociales en el campo.",
+          B: "la exclusión institucional de terceras fuerzas políticas y movimientos de oposición distintos al bipartidismo.",
+          C: "el establecimiento de una monarquía parlamentaria encabezada por las fuerzas militares.",
+          D: "la abolición definitiva de las elecciones presidenciales en Colombia hasta el siglo XXI."
+        },
+        respuesta_correcta: "B",
+        explicacion: "Aunque el Frente Nacional redujo la violencia partidista tradicional, cerró el sistema político a partidos distintos al Liberal y al Conservador, incentivando formas de oposición extrainstitucional.",
+        analisis_distractores: {
+          A: "Al contrario, durante este periodo surgieron y se consolidaron varias guerrillas.",
+          C: "Colombia mantuvo su forma republicana presidencialista.",
+          D: "Se realizaron elecciones cada 4 años, aunque limitadas a candidatos de los dos partidos tradicionales."
+        }
+      },
+      {
+        id: "SOC-004",
+        area: "Sociales y Ciudadanas",
+        competencia: "Pensamiento social",
+        dificultad: "Baja",
+        contexto: {
+          tipo: "texto",
+          titulo: "Separación de Poderes en el Estado Colombiano",
+          contenido: "En un Estado Social de Derecho, el poder público se divide en ramas independientes que colaboran armónicamente para evitar la concentración autoritaria del poder."
+        },
+        pregunta: "¿A cuál rama del poder público le corresponde principalmente formular las leyes, reformar la Constitución y ejercer control político sobre el Gobierno?",
+        opciones: {
+          A: "Rama Ejecutiva",
+          B: "Rama Judicial",
+          C: "Rama Legislativa",
+          D: "Organización Electoral"
+        },
+        respuesta_correcta: "C",
+        explicacion: "La Rama Legislativa, representada por el Congreso de la República (Senado y Cámara de Representantes), tiene como funciones esenciales hacer las leyes, reformar la Constitución y ejercer control político.",
+        analisis_distractores: {
+          A: "La Rama Ejecutiva administra el Estado y ejecuta las políticas públicas.",
+          B: "La Rama Judicial administra justicia y resuelve conflictos jurídicos.",
+          D: "La Organización Electoral se encarga de la logística y vigilancia de las elecciones."
+        }
+      },
+
+      // ==================== 4. CIENCIAS NATURALES (4) ====================
+      {
+        id: "CN-001",
+        area: "Ciencias Naturales",
+        competencia: "Explicación de fenómenos",
+        dificultad: "Media",
+        contexto: {
+          tipo: "svg",
+          titulo: "Red Trófica en un Ecosistema de Humedal",
+          contenido: "El diagrama representa las relaciones de alimentación entre cuatro poblaciones de un humedal:",
+          htmlExtra: `
+            <div class="mt-3 bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 flex justify-center">
+              <svg viewBox="0 0 380 150" class="w-full max-w-md h-auto">
+                <defs>
+                  <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
+                  </marker>
+                </defs>
+                <!-- Nodes -->
+                <rect x="10" y="55" width="80" height="36" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+                <text x="50" y="77" text-anchor="middle" font-size="11" font-weight="bold" fill="#065f46">Algas</text>
+
+                <rect x="135" y="55" width="95" height="36" rx="8" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/>
+                <text x="182" y="77" text-anchor="middle" font-size="11" font-weight="bold" fill="#312e81">Peces herbívoros</text>
+
+                <rect x="275" y="18" width="95" height="36" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+                <text x="322" y="40" text-anchor="middle" font-size="11" font-weight="bold" fill="#92400e">Garzas</text>
+
+                <rect x="275" y="95" width="95" height="36" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+                <text x="322" y="117" text-anchor="middle" font-size="11" font-weight="bold" fill="#991b1b">Nutrias</text>
+
+                <!-- Arrows (flujo de energía) -->
+                <line x1="90" y1="73" x2="132" y2="73" stroke="#4f46e5" stroke-width="2" marker-end="url(#arrow)"/>
+                <line x1="230" y1="65" x2="272" y2="40" stroke="#4f46e5" stroke-width="2" marker-end="url(#arrow)"/>
+                <line x1="230" y1="81" x2="272" y2="110" stroke="#4f46e5" stroke-width="2" marker-end="url(#arrow)"/>
+              </svg>
+            </div>`
+        },
+        pregunta: "Si una enfermedad viral reduce drásticamente la población de peces herbívoros en este humedal, ¿qué efecto inmediato es más probable observar en el ecosistema?",
+        opciones: {
+          A: "Una disminución acelerada de las algas y un aumento en las nutrias.",
+          B: "Un aumento temporal en la biomasa de algas y mayor competencia entre garzas y nutrias por alimento.",
+          C: "La extinción inmediata de las algas por falta de depredadores.",
+          D: "Las garzas comenzarán a realizar fotosíntesis para reemplazar a los peces."
+        },
+        respuesta_correcta: "B",
+        explicacion: "Al disminuir los peces herbívoros (consumidores primarios), las algas (productores) tienen menos depredación y proliferan temporalmente; a su vez, garzas y nutrias pierden su fuente común de alimento, intensificando la competencia.",
+        analisis_distractores: {
+          A: "Sin peces que las consuman, las algas aumentan, no disminuyen.",
+          C: "Los productores no dependen de ser comidos para sobrevivir.",
+          D: "Las aves son organismos heterótrofos incapaces de realizar fotosíntesis."
+        }
+      },
+      {
+        id: "CN-002",
+        area: "Ciencias Naturales",
+        competencia: "Indagación",
+        dificultad: "Media",
+        contexto: {
+          tipo: "tabla",
+          titulo: "Experimento de Solubilidad de una Sal en Agua",
+          contenido: "Un estudiante mide la masa máxima de nitrato de potasio (KNO₃) que logra disolverse completamente en 100 g de agua a distintas temperaturas:",
+          htmlExtra: `
+            <div class="mt-3 overflow-x-auto">
+              <table class="w-full text-xs text-center border-collapse rounded-lg overflow-hidden">
+                <thead class="bg-emerald-700 text-white">
+                  <tr>
+                    <th class="p-2">Temperatura (°C)</th>
+                    <th class="p-2">10 °C</th>
+                    <th class="p-2">30 °C</th>
+                    <th class="p-2">50 °C</th>
+                    <th class="p-2">70 °C</th>
+                  </tr>
+                </thead>
+                <tbody class="bg-white dark:bg-slate-800 divide-x divide-slate-200 dark:divide-slate-700">
+                  <tr>
+                    <td class="p-2 font-semibold">Solubilidad (g / 100 g H₂O)</td>
+                    <td class="p-2">21 g</td>
+                    <td class="p-2">46 g</td>
+                    <td class="p-2">85 g</td>
+                    <td class="p-2">138 g</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>`
+        },
+        pregunta: "Si el estudiante prepara una mezcla agregando 85 g de KNO₃ en 100 g de agua a 50 °C (disolución completa) y luego enfría el recipiente hasta 30 °C, ¿qué ocurrirá?",
+        opciones: {
+          A: "Se disolverán 39 g adicionales de sal desde el fondo del recipiente.",
+          B: "Precipitarán (cristalizarán) aproximadamente 39 g de KNO₃ sólido en el fondo.",
+          C: "El agua se evaporará por completo dejando 85 g de sal.",
+          D: "La solubilidad aumentará a 138 g por cada 100 g de agua."
+        },
+        respuesta_correcta: "B",
+        explicacion: "A 50 °C el agua soporta 85 g disueltos. Al enfriar a 30 °C, la solubilidad máxima baja a 46 g. El exceso de soluto (85 g - 46 g = 39 g) deja de estar disuelto y precipita en el fondo.",
+        analisis_distractores: {
+          A: "No había sal sin disolver a 50 °C; al enfriar disminuye la solubilidad, no aumenta.",
+          C: "Enfriar de 50 °C a 30 °C no provoca ebullición ni evaporación total.",
+          D: "138 g corresponde a 70 °C, no a 30 °C."
+        }
+      },
+      {
+        id: "CN-003",
+        area: "Ciencias Naturales",
+        competencia: "Uso comprensivo del conocimiento científico",
+        dificultad: "Baja",
+        contexto: {
+          tipo: "texto",
+          titulo: "Conservación de la Energía Mecánica",
+          contenido: "Una patinadora se desliza desde el punto más alto de una rampa en forma de U, partiendo del reposo. Se desprecia la fricción con la superficie y la resistencia del aire."
+        },
+        pregunta: "Cuando la patinadora pasa exactamente por el punto más bajo de la rampa, se cumple que",
+        opciones: {
+          A: "su energía potencial gravitacional es máxima y su energía cinética es cero.",
+          B: "toda la energía potencial gravitacional inicial se ha transformado en energía cinética.",
+          C: "su energía mecánica total desaparece al alcanzar la máxima rapidez.",
+          D: "su rapidez es cero debido a que la altura respecto al suelo es mínima."
+        },
+        respuesta_correcta: "B",
+        explicacion: "En ausencia de fricción, la energía mecánica se conserva. En el punto más bajo (altura = 0), la energía potencial gravitacional es mínima y toda se ha convertido en energía cinética (máxima rapidez).",
+        analisis_distractores: {
+          A: "Eso ocurre en el punto más alto antes de iniciar el descenso.",
+          C: "La energía mecánica total permanece constante durante todo el movimiento.",
+          D: "En el punto más bajo la rapidez es máxima, no cero."
+        }
+      },
+      {
+        id: "CN-004",
+        area: "Ciencias Naturales",
+        competencia: "Uso comprensivo del conocimiento científico",
+        dificultad: "Media",
+        contexto: {
+          tipo: "texto",
+          titulo: "Balanceo de Ecuaciones Químicas y Ley de Conservación de la Masa",
+          contenido: "La combustión completa del gas metano (CH₄) en presencia de oxígeno (O₂) produce dióxido de carbono (CO₂) y agua (H₂O), según la ecuación sin balancear: CH₄ + O₂ → CO₂ + H₂O."
+        },
+        pregunta: "¿Cuáles son los coeficientes estequiométricos correctos para balancear la ecuación en el orden (CH₄, O₂, CO₂, H₂O)?",
+        opciones: {
+          A: "1, 2, 1, 2",
+          B: "1, 1, 1, 2",
+          C: "2, 2, 1, 4",
+          D: "1, 3, 1, 2"
+        },
+        respuesta_correcta: "A",
+        explicacion: "Con coeficientes 1, 2, 1, 2: Reactivos = 1 C, 4 H, 4 O (en 2 O₂). Productos = 1 C (en CO₂), 4 H (en 2 H₂O), 4 O (2 en CO₂ + 2 en 2 H₂O). Los átomos están balanceados.",
+        analisis_distractores: {
+          B: "Deja desbalanceado el oxígeno (2 en reactivos vs. 4 en productos).",
+          C: "Desbalancea el carbono (2 en reactivos vs. 1 en productos).",
+          D: "Coloca 6 átomos de oxígeno en los reactivos frente a 4 en productos."
+        }
+      },
+
+      // ==================== 5. INGLÉS (4) ====================
+      {
+        id: "ING-001",
+        area: "Inglés",
+        competencia: "Comprensión de avisos públicos (Parte 1 ICFES)",
+        dificultad: "Baja",
+        contexto: {
+          tipo: "mixto",
+          titulo: "Public Sign Recognition",
+          contenido: "Observe el siguiente aviso ubicado en la entrada de una reserva natural:",
+          htmlExtra: `
+            <div class="mt-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-400 text-center">
+              <p class="font-extrabold tracking-wide text-amber-900 dark:text-amber-200 text-sm sm:text-base uppercase">
+                PLEASE DO NOT FEED THE WILD ANIMALS
+              </p>
+            </div>`
+        },
+        pregunta: "¿Dónde es más común encontrar este aviso?",
+        opciones: {
+          A: "In a chemistry laboratory",
+          B: "In a national park",
+          C: "In a clothing store",
+          D: "In a subway station"
+        },
+        respuesta_correcta: "B",
+        explicacion: "El aviso dice «Por favor no alimente a los animales silvestres», lo cual corresponde a un parque nacional o reserva natural (national park).",
+        analisis_distractores: {
+          A: "En un laboratorio de química no hay fauna silvestre.",
+          C: "En una tienda de ropa no aplica este tipo de advertencia.",
+          D: "En una estación de metro los avisos son sobre transporte y seguridad ferroviaria."
+        }
+      },
+      {
+        id: "ING-002",
+        area: "Inglés",
+        competencia: "Conversaciones cortas (Parte 3 ICFES)",
+        dificultad: "Baja",
+        contexto: {
+          tipo: "texto",
+          titulo: "Short Dialogue",
+          contenido: "Person A: «Excuse me, how long does it take to get to the airport by bus?»"
+        },
+        pregunta: "Complete la conversación con la respuesta más coherente:",
+        opciones: {
+          A: "It costs about five dollars.",
+          B: "Around forty minutes, depending on traffic.",
+          C: "Yes, the bus station is very big.",
+          D: "I went there last Tuesday."
+        },
+        respuesta_correcta: "B",
+        explicacion: "La pregunta «How long does it take...?» indaga por la duración del trayecto. «Around forty minutes...» responde directamente con el tiempo estimado.",
+        analisis_distractores: {
+          A: "Responde al precio («How much»), no a la duración.",
+          C: "Es una respuesta cerrada («Yes») a una pregunta abierta.",
+          D: "Habla de una experiencia pasada que no responde cuánto tarda el viaje."
+        }
+      },
+      {
+        id: "ING-003",
+        area: "Inglés",
+        competencia: "Conocimiento gramatical y lexical en contexto (Parte 4 ICFES)",
+        dificultad: "Media",
+        contexto: {
+          tipo: "texto",
+          titulo: "The History of Bicycles",
+          contenido: "Modern bicycles are very different from the first models invented in the 19th century. Early bicycles had no pedals, so riders (1) ______ push themselves forward with their feet against the ground."
+        },
+        pregunta: "Seleccione la palabra correcta para completar el espacio (1):",
+        opciones: {
+          A: "must",
+          B: "had to",
+          C: "will",
+          D: "can"
+        },
+        respuesta_correcta: "B",
+        explicacion: "El párrafo narra en pasado («had no pedals»), por lo que se requiere el verbo modal de obligación en pasado: «had to» (tenían que impulsarse).",
+        analisis_distractores: {
+          A: "«Must» expresa obligación en presente, rompiendo la concordancia temporal.",
+          C: "«Will» indica futuro.",
+          D: "«Can» expresa habilidad en presente."
+        }
+      },
+      {
+        id: "ING-004",
+        area: "Inglés",
+        competencia: "Comprensión de lectura inferencial (Parte 6 ICFES)",
+        dificultad: "Alta",
+        contexto: {
+          tipo: "texto",
+          titulo: "Urban Vertical Farming",
+          contenido: "As global cities expand, agricultural land shrinks. Vertical farming offers an innovative alternative by growing crops in stacked indoor layers using LED lighting and closed-loop water systems. Although initial setup costs remain high, vertical farms use up to 90% less water than traditional agriculture and eliminate the need for long-distance food transportation."
+        },
+        pregunta: "What can be inferred about vertical farming from the text?",
+        opciones: {
+          A: "It completely replaces all traditional farms in rural areas today.",
+          B: "It is environmentally efficient in water use despite requiring significant initial investment.",
+          C: "It depends entirely on natural sunlight and heavy rainfall.",
+          D: "It increases carbon emissions due to long-distance transportation."
+        },
+        respuesta_correcta: "B",
+        explicacion: "El texto indica que aunque los costos iniciales son altos («initial setup costs remain high»), ahorra hasta un 90% de agua, lo que la hace ambientalmente eficiente en recursos hídricos.",
+        analisis_distractores: {
+          A: "El texto dice que es una alternativa innovadora, no que ya haya reemplazado toda la agricultura tradicional.",
+          C: "Usa iluminación LED en interiores y sistemas cerrados de agua, no luz solar ni lluvia directa.",
+          D: "Al contrario, elimina la necesidad de transporte de larga distancia."
+        }
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * ESTADO GLOBAL DE LA APLICACIÓN Y PERSISTENCIA (localStorage)
+     * ============================================================================
+     */
+    const STORAGE_KEYS = {
+      CUSTOM_QUESTIONS: 'saberpro11_custom_questions_v1',
+      STATS: 'saberpro11_user_stats_v1',
+      ERRORS: 'saberpro11_error_notebook_v1',
+      QUESTION_HISTORY: 'saberpro11_question_history_v1',
+      THEME: 'saberpro11_theme_v1'
+    };
+
+    const AREAS_INFO = [
+      { name: 'Lectura Crítica', short: 'Lectura', color: 'indigo', icon: '📖', desc: 'Textos continuos, discontinuos y evaluación crítica.' },
+      { name: 'Matemáticas', short: 'Matemáticas', color: 'emerald', icon: '📐', desc: 'Interpretación de gráficas, álgebra, geometría y azar.' },
+      { name: 'Sociales y Ciudadanas', short: 'Sociales', color: 'amber', icon: '🏛️', desc: 'Constitución de 1991, historia y perspectivas sociales.' },
+      { name: 'Ciencias Naturales', short: 'Ciencias', color: 'cyan', icon: '🔬', desc: 'Biología, física, química e indagación científica.' },
+      { name: 'Inglés', short: 'Inglés', color: 'violet', icon: '🌎', desc: 'Avisos, conversaciones, gramática y lectura B1.' }
+    ];
+
+    let appState = {
+      view: 'dashboard',
+      mode: 'practice',
+      selectedArea: 'Todas',
+      questions: [],
+      currentIndex: 0,
+      userAnswers: {},
+      flagged: {},
+      revealed: {},
+      eliminatedOptions: {},
+      highlightedContextHtml: {},
+      mobileContextOpen: false,
+      timerSeconds: 0,
+      timerInterval: null,
+      lastResultSummary: null,
+      sessionSmartInfo: null
+    };
+
+    let remoteBankQuestions = [];
+    let longPressTimer = null;
+    let longPressTriggered = false;
+
+    async function loadRemoteBank() {
+      try {
+        const response = await fetch('./data/banco_preguntas.json', { cache: 'no-store' });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (Array.isArray(data) && data.length > 0) {
+          remoteBankQuestions = data;
+          updateHeaderBankBadge();
+          if (appState.view === 'dashboard') {
+            renderApp();
+          }
+        }
+      } catch (e) {}
+    }
+
+    function getAllQuestions() {
+      try {
+        const sourceBase = remoteBankQuestions.length > 0 ? remoteBankQuestions : BASE_QUESTIONS;
+        const raw = localStorage.getItem(STORAGE_KEYS.CUSTOM_QUESTIONS);
+        const custom = raw ? JSON.parse(raw) : [];
+        const map = new Map();
+        sourceBase.forEach(q => map.set(q.id, q));
+        custom.forEach(q => map.set(q.id, q));
+        return Array.from(map.values());
+      } catch (e) {
+        console.error('Error leyendo preguntas:', e);
+        return [...BASE_QUESTIONS];
+      }
+    }
+
+    function getCustomQuestions() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.CUSTOM_QUESTIONS);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function getQuestionHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.QUESTION_HISTORY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveQuestionHistory(history) {
+      localStorage.setItem(STORAGE_KEYS.QUESTION_HISTORY, JSON.stringify(history));
+    }
+
+    function getStats() {
+      const defaultStats = {
+        totalAnswered: 0,
+        totalCorrect: 0,
+        byArea: {
+          'Lectura Crítica': { answered: 0, correct: 0 },
+          'Matemáticas': { answered: 0, correct: 0 },
+          'Sociales y Ciudadanas': { answered: 0, correct: 0 },
+          'Ciencias Naturales': { answered: 0, correct: 0 },
+          'Inglés': { answered: 0, correct: 0 }
+        },
+        streakDays: 0,
+        lastActiveDate: null,
+        simulacrosHistory: []
+      };
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.STATS);
+        if (!raw) return defaultStats;
+        const parsed = JSON.parse(raw);
+        return { ...defaultStats, ...parsed, byArea: { ...defaultStats.byArea, ...(parsed.byArea || {}) } };
+      } catch (e) {
+        return defaultStats;
+      }
+    }
+
+    function saveStats(stats) {
+      localStorage.setItem(STORAGE_KEYS.STATS, JSON.stringify(stats));
+    }
+
+    function getErrorNotebookIds() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.ERRORS);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function recordQuestionAttempt(question, isCorrect) {
+      const stats = getStats();
+      const today = new Date().toISOString().slice(0, 10);
+
+      if (!stats.lastActiveDate || stats.lastActiveDate !== today) {
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        stats.streakDays = (stats.lastActiveDate === yesterday) ? stats.streakDays + 1 : 1;
+        stats.lastActiveDate = today;
+      }
+
+      stats.totalAnswered += 1;
+      if (isCorrect) stats.totalCorrect += 1;
+
+      if (stats.byArea[question.area]) {
+        stats.byArea[question.area].answered += 1;
+        if (isCorrect) stats.byArea[question.area].correct += 1;
+      }
+
+      saveStats(stats);
+
+      const history = getQuestionHistory();
+      const prev = history[question.id] || { attempts: 0, correctCount: 0, mastered: false, lastSeen: 0 };
+      history[question.id] = {
+        attempts: prev.attempts + 1,
+        correctCount: prev.correctCount + (isCorrect ? 1 : 0),
+        mastered: isCorrect,
+        lastSeen: Date.now()
+      };
+      saveQuestionHistory(history);
+
+      let errors = getErrorNotebookIds();
+      if (!isCorrect) {
+        if (!errors.includes(question.id)) {
+          errors.push(question.id);
+        }
+      } else {
+        errors = errors.filter(id => id !== question.id);
+      }
+      localStorage.setItem(STORAGE_KEYS.ERRORS, JSON.stringify(errors));
+    }
+
+    function resetAllCounters() {
+      showConfirmDialog(
+        'Reiniciar todos los contadores',
+        'Esta acción pondrá en cero tu puntaje estimado, precisión global, preguntas resueltas, dominio por área, historial de preguntas vistas/dominadas, racha diaria y cuaderno de errores. ¿Deseas continuar?',
+        () => {
+          localStorage.removeItem(STORAGE_KEYS.STATS);
+          localStorage.removeItem(STORAGE_KEYS.ERRORS);
+          localStorage.removeItem(STORAGE_KEYS.QUESTION_HISTORY);
+          appState.userAnswers = {};
+          appState.flagged = {};
+          appState.revealed = {};
+          appState.eliminatedOptions = {};
+          appState.highlightedContextHtml = {};
+          appState.lastResultSummary = null;
+          renderApp();
+          showToast('Todos los contadores e historial de dominio fueron reiniciados a cero.', 'info');
+        }
+      );
+    }
+
+    function calculateEstimatedIcfesScore(stats) {
+      if (stats.totalAnswered === 0) return 0;
+      const areas = ['Lectura Crítica', 'Matemáticas', 'Sociales y Ciudadanas', 'Ciencias Naturales', 'Inglés'];
+      const weights = {
+        'Lectura Crítica': 3,
+        'Matemáticas': 3,
+        'Sociales y Ciudadanas': 3,
+        'Ciencias Naturales': 3,
+        'Inglés': 1
+      };
+      const globalAcc = stats.totalCorrect / stats.totalAnswered;
+      let weightedSum = 0;
+      let totalWeight = 0;
+
+      areas.forEach(area => {
+        const data = stats.byArea[area];
+        const acc = (data && data.answered > 0) ? (data.correct / data.answered) : globalAcc;
+        const areaScore100 = Math.round(acc * 100);
+        weightedSum += areaScore100 * weights[area];
+        totalWeight += weights[area];
+      });
+
+      return Math.round((weightedSum / totalWeight) * 5);
+    }
+
+    function buildSmartPracticeQueue(questionsList) {
+      const history = getQuestionHistory();
+      const unseen = [];
+      const unmastered = [];
+      const mastered = [];
+
+      questionsList.forEach(q => {
+        const record = history[q.id];
+        if (!record) {
+          unseen.push(q);
+        } else if (!record.mastered) {
+          unmastered.push(q);
+        } else {
+          mastered.push(q);
+        }
+      });
+
+      mastered.sort((a, b) => (history[a.id]?.lastSeen || 0) - (history[b.id]?.lastSeen || 0));
+
+      const orderedQueue = [
+        ...shuffleArray(unseen),
+        ...shuffleArray(unmastered),
+        ...mastered
+      ];
+
+      return {
+        queue: orderedQueue,
+        unseenCount: unseen.length,
+        unmasteredCount: unmastered.length,
+        masteredCount: mastered.length
+      };
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+      if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-900 dark:bg-slate-800 text-white border border-slate-700'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3400);
+    }
+
+    function showConfirmDialog(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const close = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      document.getElementById('confirm-cancel-btn').onclick = close;
+      document.getElementById('confirm-ok-btn').onclick = () => {
+        close();
+        onConfirm();
+      };
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function updateHeaderBankBadge() {
+      const total = getAllQuestions().length;
+      const badge = document.getElementById('bank-count-label');
+      if (badge) badge.textContent = `${total} preguntas calibradas`;
+    }
+
+    function hideFloatingHighlightBar() {
+      const bar = document.getElementById('highlight-floating-bar');
+      if (bar) {
+        bar.classList.add('hidden');
+        bar.classList.remove('flex');
+      }
+    }
+
+    function handleTextSelectionCheck() {
+      if (appState.view !== 'quiz') {
+        hideFloatingHighlightBar();
+        return;
+      }
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+        hideFloatingHighlightBar();
+        return;
+      }
+      const selectedText = selection.toString().trim();
+      if (selectedText.length < 2) {
+        hideFloatingHighlightBar();
+        return;
+      }
+
+      const range = selection.getRangeAt(0);
+      const commonAncestor = range.commonAncestorContainer.nodeType === 1
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer.parentElement;
+
+      const highlightZone = commonAncestor ? commonAncestor.closest('.icfes-highlightable-zone') : null;
+      if (!highlightZone) {
+        hideFloatingHighlightBar();
+        return;
+      }
+
+      const rect = range.getBoundingClientRect();
+      const bar = document.getElementById('highlight-floating-bar');
+      if (bar && rect.width > 0) {
+        const topPos = Math.max(70, rect.top - 44);
+        const leftPos = Math.min(window.innerWidth - 190, Math.max(12, rect.left + rect.width / 2 - 85));
+        bar.style.top = `${topPos}px`;
+        bar.style.left = `${leftPos}px`;
+        bar.classList.remove('hidden');
+        bar.classList.add('flex');
+      }
+    }
+
+    function applyYellowHighlight() {
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
+
+      const range = selection.getRangeAt(0);
+      const commonAncestor = range.commonAncestorContainer.nodeType === 1
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer.parentElement;
+      const highlightZone = commonAncestor ? commonAncestor.closest('.icfes-highlightable-zone') : null;
+      if (!highlightZone) return;
+
+      try {
+        const mark = document.createElement('mark');
+        mark.className = 'icfes-highlight';
+        mark.title = 'Clic para quitar resaltado';
+        const extracted = range.extractContents();
+        mark.appendChild(extracted);
+        range.insertNode(mark);
+        selection.removeAllRanges();
+        hideFloatingHighlightBar();
+
+        const q = appState.questions[appState.currentIndex];
+        if (q) {
+          appState.highlightedContextHtml[q.id] = highlightZone.innerHTML;
+          renderApp();
+        }
+      } catch (e) {
+        selection.removeAllRanges();
+        hideFloatingHighlightBar();
+        showToast('Selecciona un fragmento continuo dentro de un mismo párrafo para resaltarlo.', 'info');
+      }
+    }
+
+    function handleHighlightZoneClick(event) {
+      const mark = event.target.closest('mark.icfes-highlight');
+      if (!mark) return;
+      const zone = mark.closest('.icfes-highlightable-zone');
+      if (!zone) return;
+
+      const textNode = document.createTextNode(mark.textContent);
+      mark.parentNode.replaceChild(textNode, mark);
+      zone.normalize();
+
+      const q = appState.questions[appState.currentIndex];
+      if (q) {
+        const hasMarks = zone.querySelector('mark.icfes-highlight');
+        if (hasMarks) {
+          appState.highlightedContextHtml[q.id] = zone.innerHTML;
+        } else {
+          delete appState.highlightedContextHtml[q.id];
+        }
+        renderApp();
+      }
+    }
+
+    function clearQuestionHighlights(qId) {
+      delete appState.highlightedContextHtml[qId];
+      hideFloatingHighlightBar();
+      renderApp();
+      showToast('Resaltados eliminados.', 'info');
+    }
+
+    function toggleEliminateOption(optionKey) {
+      const q = appState.questions[appState.currentIndex];
+      if (!q) return;
+      if (appState.mode !== 'simulacro' && appState.revealed[q.id]) return;
+
+      if (!appState.eliminatedOptions[q.id]) {
+        appState.eliminatedOptions[q.id] = {};
+      }
+      const nextState = !appState.eliminatedOptions[q.id][optionKey];
+      appState.eliminatedOptions[q.id][optionKey] = nextState;
+
+      if (nextState && appState.userAnswers[q.id] === optionKey) {
+        delete appState.userAnswers[q.id];
+      }
+
+      renderApp();
+    }
+
+    function handleOptionContextMenu(event, optionKey) {
+      event.preventDefault();
+      toggleEliminateOption(optionKey);
+    }
+
+    function handleOptionTouchStart(optionKey) {
+      longPressTriggered = false;
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(() => {
+        longPressTriggered = true;
+        toggleEliminateOption(optionKey);
+      }, 420);
+    }
+
+    function handleOptionTouchEnd() {
+      clearTimeout(longPressTimer);
+    }
+
+    function handleOptionClick(optionKey) {
+      if (longPressTriggered) {
+        longPressTriggered = false;
+        return;
+      }
+      const q = appState.questions[appState.currentIndex];
+      if (!q) return;
+
+      if (appState.eliminatedOptions[q.id] && appState.eliminatedOptions[q.id][optionKey]) {
+        toggleEliminateOption(optionKey);
+        return;
+      }
+
+      selectOption(optionKey);
+    }
+
+    function stopTimer() {
+      if (appState.timerInterval) {
+        clearInterval(appState.timerInterval);
+        appState.timerInterval = null;
+      }
+    }
+
+    function navigateTo(view) {
+      stopTimer();
+      hideFloatingHighlightBar();
+      appState.view = view;
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function startPractice(area = 'Todas') {
+      const all = getAllQuestions();
+      const filtered = area === 'Todas' ? all : all.filter(q => q.area === area);
+
+      if (filtered.length === 0) {
+        showToast(`No hay preguntas disponibles para ${area}.`, 'error');
+        return;
+      }
+
+      const smart = buildSmartPracticeQueue(filtered);
+
+      appState = {
+        ...appState,
+        view: 'quiz',
+        mode: 'practice',
+        selectedArea: area,
+        questions: smart.queue,
+        currentIndex: 0,
+        userAnswers: {},
+        flagged: {},
+        revealed: {},
+        eliminatedOptions: {},
+        highlightedContextHtml: {},
+        mobileContextOpen: false,
+        sessionSmartInfo: {
+          unseen: smart.unseenCount,
+          unmastered: smart.unmasteredCount,
+          mastered: smart.masteredCount
+        }
+      };
+
+      if (smart.unseenCount > 0) {
+        showToast(`Selección inteligente: ${smart.unseenCount} preguntas nuevas priorizadas.`, 'success');
+      } else if (smart.unmasteredCount > 0) {
+        showToast(`Repaso inteligente: ${smart.unmasteredCount} preguntas por reforzar priorizadas.`, 'info');
+      } else {
+        showToast('¡Ya dominaste todo este bloque! Iniciando ronda de repaso espaciado.', 'info');
+      }
+
+      renderApp();
+    }
+
+    function startSimulacro(questionCount = 15) {
+      const all = getAllQuestions();
+      const smart = buildSmartPracticeQueue(all);
+      const selected = smart.queue.slice(0, Math.min(questionCount, all.length));
+      const durationSec = selected.length * 120;
+
+      appState = {
+        ...appState,
+        view: 'quiz',
+        mode: 'simulacro',
+        selectedArea: 'Simulacro General',
+        questions: selected,
+        currentIndex: 0,
+        userAnswers: {},
+        flagged: {},
+        revealed: {},
+        eliminatedOptions: {},
+        highlightedContextHtml: {},
+        mobileContextOpen: false,
+        timerSeconds: durationSec,
+        sessionSmartInfo: null
+      };
+
+      stopTimer();
+      appState.timerInterval = setInterval(() => {
+        appState.timerSeconds -= 1;
+        const timerEl = document.getElementById('simulacro-timer-display');
+        if (timerEl) {
+          timerEl.textContent = formatTime(appState.timerSeconds);
+          if (appState.timerSeconds <= 60) {
+            timerEl.classList.add('text-rose-600', 'dark:text-rose-400', 'animate-pulse');
+          }
+        }
+        if (appState.timerSeconds <= 0) {
+          stopTimer();
+          showToast('¡Tiempo finalizado! Calculando resultados...', 'info');
+          finishSimulacro(true);
+        }
+      }, 1000);
+
+      renderApp();
+    }
+
+    function startErrorNotebook() {
+      const errorIds = getErrorNotebookIds();
+      const all = getAllQuestions();
+      const errorQuestions = all.filter(q => errorIds.includes(q.id));
+
+      if (errorQuestions.length === 0) {
+        showToast('¡Excelente! No tienes preguntas pendientes en tu cuaderno de errores.', 'success');
+        return;
+      }
+
+      appState = {
+        ...appState,
+        view: 'quiz',
+        mode: 'errors',
+        selectedArea: 'Cuaderno de Errores',
+        questions: shuffleArray(errorQuestions),
+        currentIndex: 0,
+        userAnswers: {},
+        flagged: {},
+        revealed: {},
+        eliminatedOptions: {},
+        highlightedContextHtml: {},
+        mobileContextOpen: false,
+        sessionSmartInfo: null
+      };
+      renderApp();
+    }
+
+    function formatTime(totalSeconds) {
+      const mins = Math.floor(Math.max(0, totalSeconds) / 60);
+      const secs = Math.max(0, totalSeconds) % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function renderApp() {
+      updateHeaderBankBadge();
+      const container = document.getElementById('app-container');
+      if (appState.view === 'dashboard') {
+        container.innerHTML = renderDashboardView();
+      } else if (appState.view === 'quiz') {
+        container.innerHTML = renderQuizView();
+      } else if (appState.view === 'results') {
+        container.innerHTML = renderResultsView();
+      }
+    }
+
+    function renderDashboardView() {
+      const stats = getStats();
+      const allQuestions = getAllQuestions();
+      const history = getQuestionHistory();
+      const errorIds = getErrorNotebookIds();
+      const icfesScore = calculateEstimatedIcfesScore(stats);
+      const accuracy = stats.totalAnswered > 0
+        ? Math.round((stats.totalCorrect / stats.totalAnswered) * 100)
+        : 0;
+
+      const totalMastered = allQuestions.filter(q => history[q.id]?.mastered).length;
+      const totalUnseen = allQuestions.filter(q => !history[q.id]).length;
+
+      const areaCardsHtml = AREAS_INFO.map(area => {
+        const areaQs = allQuestions.filter(q => q.area === area.name);
+        const count = areaQs.length;
+        const masteredCount = areaQs.filter(q => history[q.id]?.mastered).length;
+        const unseenCount = areaQs.filter(q => !history[q.id]).length;
+        const coveragePct = count > 0 ? Math.round((masteredCount / count) * 100) : 0;
+
+        return `
+          <button onclick="startPractice('${area.name}')" class="group text-left p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
+                  ${area.icon}
+                </span>
+                <div class="flex items-center gap-1.5">
+                  ${unseenCount > 0 ? `
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      ${unseenCount} nuevas
+                    </span>
+                  ` : `
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                      100% vista
+                    </span>
+                  `}
+                </div>
+              </div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                ${area.name}
+              </h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
+                ${area.desc}
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-500 dark:text-slate-400">Dominadas: <strong class="text-slate-800 dark:text-slate-200">${masteredCount}/${count}</strong></span>
+                <span class="font-semibold text-indigo-600 dark:text-indigo-400 group-hover:translate-x-0.5 transition-transform">Practicar →</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div class="h-full rounded-full bg-emerald-500 transition-all" style="width: ${coveragePct}%"></div>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-8">
+          <section class="rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-slate-900 text-white p-6 sm:p-8 shadow-lg relative overflow-hidden">
+            <div class="relative z-10 max-w-3xl space-y-4">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-xs font-semibold">
+                <span>🇨🇴 Preparación Saber 11</span>
+                <span>•</span>
+                <span>Modelo Basado en Evidencias</span>
+              </div>
+              <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+                Entrena con preguntas reales y domina cada competencia del ICFES
+              </h2>
+              <p class="text-sm sm:text-base text-indigo-100 leading-relaxed">
+                Práctica inteligente sin repetir ítems ya dominados, subrayador amarillo en lecturas y descarte de opciones como en el cuadernillo real.
+              </p>
+              <div class="pt-2 flex flex-wrap gap-3">
+                <button onclick="startPractice('Todas')" class="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-md transition-all flex items-center gap-2">
+                  <span>⚡ Práctica Rápida Inteligente</span>
+                  ${totalUnseen > 0 ? `<span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-950/15 font-extrabold">${totalUnseen} nuevas</span>` : ''}
+                </button>
+                <button onclick="startSimulacro(15)" class="px-5 py-3 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white font-bold text-sm border border-white/25 transition-all flex items-center gap-2">
+                  <span>⏱️ Simulacro Contrarreloj (15 ítems)</span>
+                </button>
+                <button onclick="startErrorNotebook()" class="px-5 py-3 rounded-xl bg-slate-900/50 hover:bg-slate-900/70 text-white font-semibold text-sm border border-white/15 transition-all flex items-center gap-2">
+                  <span>📕 Cuaderno de Errores</span>
+                  <span class="px-2 py-0.5 rounded-full text-xs font-bold ${errorIds.length > 0 ? 'bg-rose-500 text-white' : 'bg-white/20 text-white'}">
+                    ${errorIds.length}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Tu Progreso y Contadores
+              </h3>
+              <button onclick="resetAllCounters()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:border-rose-300 dark:hover:border-rose-800 shadow-sm transition-colors" title="Poner todos los contadores en cero">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                <span>Reiniciar contadores</span>
+              </button>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Puntaje Estimado</span>
+                  <span class="text-lg">🎯</span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-1.5">
+                  <span class="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400">${icfesScore}</span>
+                  <span class="text-xs font-semibold text-slate-400">/ 500</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Ponderación oficial ICFES</p>
+              </div>
+
+              <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Precisión Global</span>
+                  <span class="text-lg">📈</span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-1">
+                  <span class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">${accuracy}%</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${stats.totalCorrect} aciertos de ${stats.totalAnswered}</p>
+              </div>
+
+              <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Cobertura del Banco</span>
+                  <span class="text-lg">🧠</span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-1.5">
+                  <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">${totalMastered}</span>
+                  <span class="text-xs font-semibold text-slate-400">/ ${allQuestions.length} dominadas</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${totalUnseen} preguntas aún sin ver</p>
+              </div>
+
+              <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Racha de Estudio</span>
+                  <span class="text-lg">🔥</span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-1.5">
+                  <span class="text-2xl sm:text-3xl font-extrabold text-amber-500">${stats.streakDays}</span>
+                  <span class="text-xs font-semibold text-slate-400">${stats.streakDays === 1 ? 'día' : 'días'}</span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Constancia diaria activa</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">Práctica por Área Evaluada</h2>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Prioriza automáticamente las preguntas que aún no has resuelto en cada prueba.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${areaCardsHtml}
+              <button onclick="startSimulacro(20)" class="group text-left p-5 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 dark:from-indigo-950 dark:to-slate-900 border border-slate-700 hover:border-emerald-400 shadow-sm hover:shadow-md transition-all flex flex-col justify-between text-white">
+                <div>
+                  <div class="flex items-center justify-between mb-3">
+                    <span class="w-11 h-11 rounded-xl bg-white/10 flex items-center justify-center text-2xl">
+                      🏆
+                    </span>
+                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      Modo Examen
+                    </span>
+                  </div>
+                  <h3 class="text-base font-bold text-white group-hover:text-emerald-300 transition-colors">
+                    Simulacro Integral (20 ítems)
+                  </h3>
+                  <p class="text-xs text-slate-300 mt-1">
+                    Evalúa las 5 áreas bajo tiempo real, marca preguntas dudosas y obtén tu reporte detallado.
+                  </p>
+                </div>
+                <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs">
+                  <span class="text-slate-300">Tiempo: <strong>40 min</strong></span>
+                  <span class="font-bold text-emerald-400">Iniciar examen →</span>
+                </div>
+              </button>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderQuizView() {
+      const q = appState.questions[appState.currentIndex];
+      const total = appState.questions.length;
+      const userAnswer = appState.userAnswers[q.id];
+      const isRevealed = appState.mode !== 'simulacro' && !!appState.revealed[q.id];
+      const isFlagged = !!appState.flagged[q.id];
+      const history = getQuestionHistory();
+      const qRecord = history[q.id];
+      const eliminatedMap = appState.eliminatedOptions[q.id] || {};
+      const hasHighlights = !!appState.highlightedContextHtml[q.id];
+
+      const navPillsHtml = appState.questions.map((item, idx) => {
+        const answered = !!appState.userAnswers[item.id];
+        const flagged = !!appState.flagged[item.id];
+        const isCurrent = idx === appState.currentIndex;
+
+        let pillStyle = 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700';
+        if (isCurrent) {
+          pillStyle = 'bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-300 dark:ring-indigo-800';
+        } else if (flagged) {
+          pillStyle = 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-400';
+        } else if (answered) {
+          if (appState.mode !== 'simulacro' && appState.revealed[item.id]) {
+            const ok = appState.userAnswers[item.id] === item.respuesta_correcta;
+            pillStyle = ok
+              ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border-emerald-400'
+              : 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border-rose-400';
+          } else {
+            pillStyle = 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700';
+          }
+        }
+
+        return `
+          <button onclick="goToQuestion(${idx})" class="w-8 h-8 rounded-lg text-xs font-bold border flex-shrink-0 transition-all ${pillStyle}">
+            ${idx + 1}
+          </button>
+        `;
+      }).join('');
+
+      const optionKeys = ['A', 'B', 'C', 'D'];
+      const optionsHtml = optionKeys.map(key => {
+        const isSelected = userAnswer === key;
+        const isCorrectOption = q.respuesta_correcta === key;
+        const isEliminated = !!eliminatedMap[key] && !isRevealed;
+
+        let cardClasses = 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-400 dark:hover:border-indigo-500';
+        let badgeClasses = 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
+        let textClasses = 'text-slate-800 dark:text-slate-100';
+
+        if (isRevealed) {
+          if (isCorrectOption) {
+            cardClasses = 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40 ring-1 ring-emerald-500';
+            badgeClasses = 'bg-emerald-600 text-white';
+          } else if (isSelected && !isCorrectOption) {
+            cardClasses = 'border-rose-500 bg-rose-50/70 dark:bg-rose-950/40 ring-1 ring-rose-500';
+            badgeClasses = 'bg-rose-600 text-white';
+          } else {
+            cardClasses = 'border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 opacity-75';
+          }
+        } else if (isEliminated) {
+          cardClasses = 'border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900/40 opacity-55';
+          badgeClasses = 'bg-slate-200 dark:bg-slate-800 text-slate-400 line-through';
+          textClasses = 'line-through text-slate-400 dark:text-slate-500';
+        } else if (isSelected) {
+          cardClasses = 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40 ring-1 ring-indigo-600';
+          badgeClasses = 'bg-indigo-600 text-white';
+        }
+
+        return `
+          <div
+            role="button"
+            tabindex="0"
+            onclick="handleOptionClick('${key}')"
+            oncontextmenu="handleOptionContextMenu(event, '${key}')"
+            ontouchstart="handleOptionTouchStart('${key}')"
+            ontouchend="handleOptionTouchEnd()"
+            ontouchmove="handleOptionTouchEnd()"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleOptionClick('${key}');}"
+            class="group w-full text-left p-4 rounded-2xl border transition-all flex items-start justify-between gap-3 select-none ${cardClasses} ${isRevealed ? 'cursor-default' : 'cursor-pointer active:scale-[0.99]'}"
+          >
+            <div class="flex items-start gap-3.5 flex-1 min-w-0">
+              <span class="w-8 h-8 rounded-xl flex-shrink-0 flex items-center justify-center font-extrabold text-sm transition-colors ${badgeClasses}">
+                ${key}
+              </span>
+              <span class="text-sm sm:text-base pt-1 leading-snug ${textClasses}">
+                ${q.opciones[key]}
+              </span>
+            </div>
+
+            ${!isRevealed ? `
+              <button
+                type="button"
+                onclick="event.stopPropagation(); toggleEliminateOption('${key}');"
+                title="${isEliminated ? 'Restaurar opción' : 'Descartar / tachar opción (también con clic derecho)'}"
+                class="flex-shrink-0 mt-0.5 px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${isEliminated
+                  ? 'bg-amber-100 dark:bg-amber-950/70 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+                  : 'border-transparent text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100'}"
+              >
+                ${isEliminated ? 'Restaurar' : '✂️ Tachar'}
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      let feedbackHtml = '';
+      if (isRevealed) {
+        const isCorrect = userAnswer === q.respuesta_correcta;
+        const distractorsHtml = optionKeys
+          .filter(k => k !== q.respuesta_correcta)
+          .map(k => {
+            const reason = (q.analisis_distractores && q.analisis_distractores[k])
+              ? q.analisis_distractores[k]
+              : 'Esta opción no responde adecuadamente a lo planteado en el contexto.';
+            return `
+              <li class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 flex items-start gap-2">
+                <span class="font-bold text-rose-600 dark:text-rose-400">Opción ${k}:</span>
+                <span>${reason}</span>
+              </li>
+            `;
+          }).join('');
+
+        feedbackHtml = `
+          <div class="mt-6 p-5 rounded-2xl border ${isCorrect ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800' : 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800'} space-y-4">
+            <div class="flex items-center gap-2.5">
+              <span class="text-2xl">${isCorrect ? '🎉' : '💡'}</span>
+              <div>
+                <h4 class="font-extrabold text-base ${isCorrect ? 'text-emerald-800 dark:text-emerald-300' : 'text-rose-800 dark:text-rose-300'}">
+                  ${isCorrect ? '¡Respuesta Correcta!' : `Respuesta Incorrecta — La correcta es la ${q.respuesta_correcta}`}
+                </h4>
+                <p class="text-xs text-slate-600 dark:text-slate-400">
+                  Competencia: <strong>${q.competencia}</strong>
+                </p>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+              <strong class="text-emerald-700 dark:text-emerald-400 block mb-1">¿Por qué la ${q.respuesta_correcta} es correcta?</strong>
+              ${q.explicacion}
+            </div>
+
+            <div class="space-y-1.5">
+              <h5 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Análisis de distractores:</h5>
+              <ul class="space-y-1.5">
+                ${distractorsHtml}
+              </ul>
+            </div>
+          </div>
+        `;
+      }
+
+      const hasContext = q.contexto && (q.contexto.contenido || q.contexto.htmlExtra);
+      const defaultContextHtml = hasContext ? `
+        ${q.contexto.titulo ? `<h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">${q.contexto.titulo}</h3>` : ''}
+        ${q.contexto.contenido ? `<p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">${q.contexto.contenido}</p>` : ''}
+        ${q.contexto.htmlExtra ? `<div>${q.contexto.htmlExtra}</div>` : ''}
+      ` : '';
+
+      const renderedContextHtml = appState.highlightedContextHtml[q.id] || defaultContextHtml;
+
+      const statusBadgeHtml = !qRecord
+        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300">Nueva</span>`
+        : qRecord.mastered
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Repaso</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300">Por reforzar</span>`;
+
+      return `
+        <div class="space-y-4">
+          <div class="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <button onclick="confirmExitQuiz()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1">
+                ← Salir
+              </button>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                    ${q.area}
+                  </span>
+                  <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Pregunta ${appState.currentIndex + 1} de ${total}
+                  </span>
+                  ${appState.mode === 'practice' ? statusBadgeHtml : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+              ${appState.mode === 'simulacro' ? `
+                <div class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-mono text-sm font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                  <span>⏱️</span>
+                  <span id="simulacro-timer-display">${formatTime(appState.timerSeconds)}</span>
+                </div>
+                <button onclick="promptFinishSimulacro()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
+                  Finalizar Examen
+                </button>
+              ` : `
+                <button onclick="toggleFlagQuestion('${q.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${isFlagged ? 'bg-amber-100 dark:bg-amber-950/60 border-amber-400 text-amber-800 dark:text-amber-300' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">
+                  ${isFlagged ? '🚩 Marcada' : '🏳️ Marcar'}
+                </button>
+              `}
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scroll">
+            ${navPillsHtml}
+          </div>
+
+          ${hasContext ? `
+            <div class="lg:hidden sticky top-16 z-20 bg-indigo-50/95 dark:bg-slate-900/95 backdrop-blur-md border border-indigo-200 dark:border-indigo-800/70 rounded-2xl shadow-md overflow-hidden">
+              <button onclick="toggleMobileContext()" class="w-full px-4 py-3 flex items-center justify-between text-left">
+                <span class="text-xs font-bold text-indigo-800 dark:text-indigo-300 flex items-center gap-2">
+                  <span>📄</span>
+                  <span>${appState.mobileContextOpen ? 'Ocultar lectura / gráfica de apoyo' : 'Ver lectura / gráfica de apoyo'}</span>
+                </span>
+                <span class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">
+                  ${appState.mobileContextOpen ? '▲' : '▼'}
+                </span>
+              </button>
+              ${appState.mobileContextOpen ? `
+                <div onclick="handleHighlightZoneClick(event)" class="icfes-highlightable-zone px-4 pb-4 max-h-64 overflow-y-auto custom-scroll border-t border-indigo-100 dark:border-slate-800 pt-3 space-y-3">
+                  ${renderedContextHtml}
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <div class="grid grid-cols-1 ${hasContext ? 'lg:grid-cols-12' : ''} gap-6 items-start">
+            ${hasContext ? `
+              <div class="lg:col-span-6 bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm lg:sticky lg:top-20 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto custom-scroll">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+                  <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Contexto de Referencia</span>
+                    <span class="text-[11px] text-slate-400 hidden sm:inline">• Selecciona texto para resaltar 🖍️</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    ${hasHighlights ? `
+                      <button onclick="clearQuestionHighlights('${q.id}')" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 hover:bg-amber-200 transition-colors">
+                        🧹 Limpiar resaltados
+                      </button>
+                    ` : ''}
+                    <span class="text-[11px] font-medium text-slate-400">Dificultad: ${q.dificultad}</span>
+                  </div>
+                </div>
+                <div onclick="handleHighlightZoneClick(event)" class="icfes-highlightable-zone space-y-3 selection:bg-amber-200 selection:text-slate-900">
+                  ${renderedContextHtml}
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="${hasContext ? 'lg:col-span-6' : 'max-w-3xl mx-auto w-full'} bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                <span>ID: ${q.id}</span>
+                <span class="text-[11px] text-slate-400">Clic derecho / mantener pulsado para tachar opción</span>
+              </div>
+
+              <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug mb-5">
+                ${q.pregunta}
+              </h2>
+
+              <div class="space-y-3">
+                ${optionsHtml}
+              </div>
+
+              ${feedbackHtml}
+
+              <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                <button onclick="prevQuestion()" ${appState.currentIndex === 0 ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+                  ← Anterior
+                </button>
+
+                ${appState.mode === 'simulacro' ? `
+                  <button onclick="toggleFlagQuestion('${q.id}')" class="px-3.5 py-2.5 rounded-xl text-xs font-semibold border ${isFlagged ? 'bg-amber-100 dark:bg-amber-950/60 border-amber-400 text-amber-800 dark:text-amber-300' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">
+                    ${isFlagged ? '🚩 Revisar luego' : '🏳️ Marcar duda'}
+                  </button>
+                ` : ''}
+
+                ${appState.currentIndex < total - 1 ? `
+                  <button onclick="nextQuestion()" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors">
+                    Siguiente →
+                  </button>
+                ` : `
+                  <button onclick="${appState.mode === 'simulacro' ? 'promptFinishSimulacro()' : "navigateTo('dashboard')"}" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors">
+                    ${appState.mode === 'simulacro' ? 'Entregar Simulacro ✓' : 'Finalizar Práctica ✓'}
+                  </button>
+                `}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderResultsView() {
+      const summary = appState.lastResultSummary;
+      if (!summary) return renderDashboardView();
+
+      const areaBreakdownHtml = Object.entries(summary.byArea).map(([area, data]) => {
+        if (data.total === 0) return '';
+        const pct = Math.round((data.correct / data.total) * 100);
+        return `
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+            <div class="flex items-center justify-between text-sm">
+              <span class="font-bold text-slate-800 dark:text-slate-100">${area}</span>
+              <span class="font-extrabold ${pct >= 60 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">
+                ${data.correct}/${data.total} (${pct}%)
+              </span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+              <div class="h-full rounded-full ${pct >= 60 ? 'bg-emerald-500' : 'bg-amber-500'}" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const reviewItemsHtml = summary.questions.map((q, idx) => {
+        const chosen = summary.userAnswers[q.id];
+        const isCorrect = chosen === q.respuesta_correcta;
+        return `
+          <div class="p-4 sm:p-5 rounded-2xl border ${isCorrect ? 'border-emerald-200 dark:border-emerald-900/60 bg-white dark:bg-slate-900' : 'border-rose-200 dark:border-rose-900/60 bg-rose-50/30 dark:bg-rose-950/20'} space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                #${idx + 1} • ${q.area}
+              </span>
+              <span class="text-xs font-extrabold ${isCorrect ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+                ${isCorrect ? '✓ Correcta' : chosen ? `✗ Elegiste ${chosen} (Correcta: ${q.respuesta_correcta})` : `⚪ Sin responder (Correcta: ${q.respuesta_correcta})`}
+              </span>
+            </div>
+            <p class="text-sm font-semibold text-slate-900 dark:text-white">${q.pregunta}</p>
+            <p class="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl">
+              <strong class="text-indigo-600 dark:text-indigo-400">Explicación:</strong> ${q.explicacion}
+            </p>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="max-w-4xl mx-auto space-y-6">
+          <div class="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-indigo-600 to-slate-900 text-white shadow-lg text-center space-y-3">
+            <span class="px-3 py-1 rounded-full bg-white/15 text-xs font-bold uppercase tracking-wider">Reporte Oficial de Simulacro</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold">Puntaje Global Estimado</h2>
+            <div class="text-5xl sm:text-6xl font-black text-emerald-400 tracking-tight">
+              ${summary.estimatedScore} <span class="text-xl font-semibold text-white/70">/ 500</span>
+            </div>
+            <p class="text-sm text-indigo-100">
+              Acertaste <strong>${summary.correctCount}</strong> de <strong>${summary.totalCount}</strong> preguntas (${summary.accuracy}% de precisión).
+            </p>
+            <div class="pt-3 flex flex-wrap justify-center gap-3">
+              <button onclick="navigateTo('dashboard')" class="px-5 py-2.5 rounded-xl bg-white text-slate-900 font-bold text-sm hover:bg-slate-100 transition-colors">
+                Volver al Inicio
+              </button>
+              <button onclick="startErrorNotebook()" class="px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm hover:bg-emerald-400 transition-colors">
+                Repasar Errores Guardados
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Desempeño por Área</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${areaBreakdownHtml}
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Revisión Pedagógica Ítem por Ítem</h3>
+            ${reviewItemsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function selectOption(optionKey) {
+      const q = appState.questions[appState.currentIndex];
+      if (appState.mode !== 'simulacro' && appState.revealed[q.id]) return;
+
+      appState.userAnswers[q.id] = optionKey;
+
+      if (appState.mode !== 'simulacro') {
+        appState.revealed[q.id] = true;
+        const isCorrect = optionKey === q.respuesta_correcta;
+        recordQuestionAttempt(q, isCorrect);
+      }
+
+      renderApp();
+    }
+
+    function toggleFlagQuestion(qId) {
+      appState.flagged[qId] = !appState.flagged[qId];
+      renderApp();
+    }
+
+    function toggleMobileContext() {
+      appState.mobileContextOpen = !appState.mobileContextOpen;
+      hideFloatingHighlightBar();
+      renderApp();
+    }
+
+    function goToQuestion(index) {
+      if (index >= 0 && index < appState.questions.length) {
+        hideFloatingHighlightBar();
+        appState.currentIndex = index;
+        renderApp();
+      }
+    }
+
+    function prevQuestion() {
+      goToQuestion(appState.currentIndex - 1);
+    }
+
+    function nextQuestion() {
+      goToQuestion(appState.currentIndex + 1);
+    }
+
+    function confirmExitQuiz() {
+      if (appState.mode === 'simulacro') {
+        showConfirmDialog(
+          '¿Abandonar el simulacro?',
+          'Si sales ahora se perderá el progreso de este examen cronometrado.',
+          () => navigateTo('dashboard')
+        );
+      } else {
+        navigateTo('dashboard');
+      }
+    }
+
+    function promptFinishSimulacro() {
+      const answeredCount = Object.keys(appState.userAnswers).length;
+      const total = appState.questions.length;
+      showConfirmDialog(
+        'Entregar Simulacro',
+        `Has respondido ${answeredCount} de ${total} preguntas. ¿Deseas finalizar y ver tu puntaje ICFES?`,
+        () => finishSimulacro(false)
+      );
+    }
+
+    function finishSimulacro(byTimeout = false) {
+      stopTimer();
+      hideFloatingHighlightBar();
+      let correctCount = 0;
+      const byArea = {};
+      AREAS_INFO.forEach(a => { byArea[a.name] = { total: 0, correct: 0 }; });
+
+      appState.questions.forEach(q => {
+        const chosen = appState.userAnswers[q.id];
+        const isCorrect = chosen === q.respuesta_correcta;
+        if (byArea[q.area]) {
+          byArea[q.area].total += 1;
+          if (isCorrect) byArea[q.area].correct += 1;
+        }
+        if (isCorrect) correctCount += 1;
+        recordQuestionAttempt(q, isCorrect);
+      });
+
+      const totalCount = appState.questions.length;
+      const accuracy = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+      const estimatedScore = Math.round((accuracy / 100) * 500);
+
+      appState.lastResultSummary = {
+        questions: [...appState.questions],
+        userAnswers: { ...appState.userAnswers },
+        correctCount,
+        totalCount,
+        accuracy,
+        estimatedScore,
+        byArea
+      };
+
+      appState.view = 'results';
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.addEventListener('mouseup', () => setTimeout(handleTextSelectionCheck, 15));
+    document.addEventListener('touchend', () => setTimeout(handleTextSelectionCheck, 60));
+    document.addEventListener('selectionchange', () => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) hideFloatingHighlightBar();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      renderApp();
+      loadRemoteBank();
+    });
+  </script>
+</body>
+</html>
